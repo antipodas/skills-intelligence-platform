@@ -59,7 +59,7 @@ Notebooks marked "design" are documentation and are not meant to be run.
 
 ## Deploy
 
-Everything runs on serverless compute. The steps below were run end to end on a fresh workspace with 80 synthetic CVs. Replace the placeholders with your own values. Nothing in the repository needs to be edited.
+Everything runs on serverless compute. The steps below were run end to end on an Azure Databricks workspace (shared with other demos) with 80 synthetic CVs. Replace the placeholders with your own values. Nothing in the repository needs to be edited.
 
 ### Prerequisites
 
