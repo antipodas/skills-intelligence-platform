@@ -1,4 +1,9 @@
-gradio>=4.0.0,<5.0.0
+# Gradio 4.x is pinned together with the Starlette, FastAPI and huggingface_hub versions it was tested with.
+# Newer Starlette (>=0.40) breaks Gradio 4.x TemplateResponse, and huggingface_hub 1.0 removed HfFolder.
+gradio==4.44.1
+starlette==0.38.6
+fastapi==0.112.4
+huggingface_hub==0.25.2
 plotly>=5.18.0
 pandas>=1.5.0
 tabulate>=0.9.0
