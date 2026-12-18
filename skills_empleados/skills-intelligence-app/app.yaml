@@ -1,0 +1,25 @@
+command:
+  - python
+  - app.py
+
+env:
+  - name: GENIE_SPACE_ID
+    value: "<GENIE_SPACE_ID>"
+  - name: DATABRICKS_WAREHOUSE_ID
+    value: "<SQL_WAREHOUSE_ID>"
+  - name: GRADIO_SERVER_PORT
+    value: "8000"
+
+resources:
+  - name: sql-warehouse
+    sql_warehouse:
+      id: "<SQL_WAREHOUSE_ID>"
+      permission: CAN_USE
+  - name: serving-endpoint
+    serving_endpoint:
+      name: "databricks-meta-llama-3-3-70b-instruct"
+      permission: CAN_QUERY
+  - name: genie-space
+    genie_space:
+      id: "<GENIE_SPACE_ID>"
+      permission: CAN_RUN

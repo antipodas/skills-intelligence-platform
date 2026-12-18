@@ -1,0 +1,2606 @@
+{
+  "datasets": [
+    {
+      "name": "d2_normalizacion",
+      "displayName": "P2 Normalización por Método",
+      "queryLines": [
+        "SELECT\n",
+        "  normalization_method AS metodo,\n",
+        "  COUNT(*) AS skills_normalizadas,\n",
+        "  ROUND(COUNT(*) * 100.0 / SUM(COUNT(*)) OVER (), 1) AS pct_total,\n",
+        "  ROUND(AVG(similarity_score), 2) AS confianza_promedio\n",
+        "FROM\n",
+        "  demos.skills_empleados.gold_skill_normalization\n",
+        "GROUP BY\n",
+        "  normalization_method\n",
+        "ORDER BY\n",
+        "  skills_normalizadas DESC"
+      ]
+    },
+    {
+      "name": "d1_ritmo",
+      "displayName": "P1 Ritmo Perfilamiento",
+      "queryLines": [
+        "SELECT\n",
+        "  DATE_TRUNC('month', detected_at) AS mes,\n",
+        "  COUNT(*) AS nuevas_evidencias,\n",
+        "  COUNT(DISTINCT employee_id) AS empleados_activos\n",
+        "FROM\n",
+        "  demos.skills_empleados.skill_evidence\n",
+        "WHERE\n",
+        "  detected_at >= DATEADD(MONTH, -12, current_timestamp())\n",
+        "GROUP BY\n",
+        "  DATE_TRUNC('month', detected_at)\n",
+        "ORDER BY\n",
+        "  mes"
+      ]
+    },
+    {
+      "name": "d2_pendientes",
+      "displayName": "P2 Skills Pendientes",
+      "queryLines": [
+        "SELECT\n",
+        "  original_text AS skill_detectada,\n",
+        "  original_language AS idioma,\n",
+        "  COUNT(*) AS apariciones,\n",
+        "  COUNT(DISTINCT source_cv_id) AS cvs_distintos\n",
+        "FROM\n",
+        "  demos.skills_empleados.gold_skill_normalization\n",
+        "WHERE\n",
+        "  is_new_skill = TRUE\n",
+        "GROUP BY\n",
+        "  original_text,\n",
+        "  original_language\n",
+        "ORDER BY\n",
+        "  apariciones DESC\n",
+        "LIMIT 20"
+      ]
+    },
+    {
+      "name": "d3_endorsements",
+      "displayName": "P3 Endorsements Pendientes",
+      "queryLines": [
+        "SELECT\n",
+        "  category_l1 AS categoria,\n",
+        "  COUNT(*) AS total_skills,\n",
+        "  SUM(\n",
+        "    CASE\n",
+        "      WHEN manager_endorsement_score = 0 THEN 1\n",
+        "      ELSE 0\n",
+        "    END\n",
+        "  ) AS sin_endorsement_manager,\n",
+        "  ROUND(\n",
+        "    SUM(\n",
+        "      CASE\n",
+        "        WHEN manager_endorsement_score = 0 THEN 1\n",
+        "        ELSE 0\n",
+        "      END\n",
+        "    )\n",
+        "      * 100.0\n",
+        "      / COUNT(*),\n",
+        "    1\n",
+        "  ) AS pct_sin_manager\n",
+        "FROM\n",
+        "  demos.skills_empleados.gold_skill_confidence\n",
+        "GROUP BY\n",
+        "  category_l1\n",
+        "ORDER BY\n",
+        "  pct_sin_manager DESC"
+      ]
+    },
+    {
+      "name": "d1_kpis",
+      "displayName": "P1 KPIs Adopción",
+      "queryLines": [
+        "SELECT\n",
+        "  (\n",
+        "    SELECT\n",
+        "      COUNT(DISTINCT employee_id)\n",
+        "    FROM\n",
+        "      demos.skills_empleados.gold_skill_confidence\n",
+        "  ) AS empleados_perfilados,\n",
+        "  (\n",
+        "    SELECT\n",
+        "      COUNT(*)\n",
+        "    FROM\n",
+        "      demos.skills_empleados.skill_taxonomy_silver\n",
+        "  ) AS skills_en_catalogo,\n",
+        "  (\n",
+        "    SELECT\n",
+        "      COUNT(*)\n",
+        "    FROM\n",
+        "      demos.skills_empleados.gold_skill_confidence\n",
+        "  ) AS asignaciones_skill_empleado,\n",
+        "  (\n",
+        "    SELECT\n",
+        "      ROUND(AVG(total_skills), 1)\n",
+        "    FROM\n",
+        "      demos.skills_empleados.gold_employee_profile\n",
+        "  ) AS skills_promedio_por_persona"
+      ]
+    },
+    {
+      "name": "d2_sinonimos",
+      "displayName": "P2 Sinónimos IA",
+      "queryLines": [
+        "SELECT\n",
+        "  s.synonym_text AS sinonimo_detectado,\n",
+        "  t.skill_name_en AS skill_canonica,\n",
+        "  s.synonym_language AS idioma,\n",
+        "  s.synonym_type AS tipo,\n",
+        "  s.similarity_score AS similitud\n",
+        "FROM\n",
+        "  demos.skills_empleados.skill_synonyms_silver s\n",
+        "    JOIN demos.skills_empleados.skill_taxonomy_silver t\n",
+        "      ON s.skill_canonical_id = t.skill_canonical_id\n",
+        "WHERE\n",
+        "  s.source = 'ai_detected'\n",
+        "ORDER BY\n",
+        "  s.similarity_score DESC\n",
+        "LIMIT 15"
+      ]
+    },
+    {
+      "name": "d3_tiers",
+      "displayName": "P3 Distribución Tiers",
+      "queryLines": [
+        "SELECT\n",
+        "  confidence_tier AS nivel_confianza,\n",
+        "  COUNT(*) AS total_asignaciones,\n",
+        "  ROUND(COUNT(*) * 100.0 / SUM(COUNT(*)) OVER (), 1) AS pct,\n",
+        "  ROUND(AVG(confidence_score), 1) AS score_promedio\n",
+        "FROM\n",
+        "  demos.skills_empleados.gold_skill_confidence\n",
+        "GROUP BY\n",
+        "  confidence_tier\n",
+        "ORDER BY\n",
+        "  CASE confidence_tier\n",
+        "    WHEN 'Expert Verified' THEN 1\n",
+        "    WHEN 'Confident' THEN 2\n",
+        "    WHEN 'Developing' THEN 3\n",
+        "    WHEN 'Declared' THEN 4\n",
+        "    WHEN 'Unverified' THEN 5\n",
+        "  END"
+      ]
+    },
+    {
+      "name": "d2_idioma",
+      "displayName": "P2 Normalización por Idioma",
+      "queryLines": [
+        "SELECT\n",
+        "  CASE original_language\n",
+        "    WHEN 'en' THEN 'Inglés'\n",
+        "    WHEN 'es' THEN 'Español'\n",
+        "    WHEN 'de' THEN 'Alemán'\n",
+        "    WHEN 'fr' THEN 'Francés'\n",
+        "    ELSE 'Otro'\n",
+        "  END AS idioma_origen,\n",
+        "  normalization_method AS metodo,\n",
+        "  COUNT(*) AS total\n",
+        "FROM\n",
+        "  demos.skills_empleados.gold_skill_normalization\n",
+        "WHERE\n",
+        "  skill_canonical_id IS NOT NULL\n",
+        "GROUP BY\n",
+        "  original_language,\n",
+        "  normalization_method\n",
+        "ORDER BY\n",
+        "  idioma_origen,\n",
+        "  total DESC"
+      ]
+    },
+    {
+      "name": "d1_cobertura",
+      "displayName": "P1 Cobertura por Departamento",
+      "queryLines": [
+        "SELECT\n",
+        "  g.department AS departamento,\n",
+        "  COUNT(DISTINCT g.employee_id) AS empleados_con_gaps,\n",
+        "  COUNT(DISTINCT\n",
+        "    CASE\n",
+        "      WHEN gc.confidence_tier IN ('Expert Verified', 'Confident') THEN gc.employee_id\n",
+        "    END\n",
+        "  ) AS empleados_verificados,\n",
+        "  ROUND(\n",
+        "    COUNT(DISTINCT\n",
+        "      CASE\n",
+        "        WHEN gc.confidence_tier IN ('Expert Verified', 'Confident') THEN gc.employee_id\n",
+        "      END\n",
+        "    )\n",
+        "      * 100.0\n",
+        "      / NULLIF(COUNT(DISTINCT g.employee_id), 0),\n",
+        "    1\n",
+        "  ) AS pct_cobertura_verificada\n",
+        "FROM\n",
+        "  demos.skills_empleados.gold_skill_gap g\n",
+        "    LEFT JOIN demos.skills_empleados.gold_skill_confidence gc\n",
+        "      ON g.employee_id = gc.employee_id\n",
+        "GROUP BY\n",
+        "  g.department\n",
+        "ORDER BY\n",
+        "  pct_cobertura_verificada DESC"
+      ]
+    },
+    {
+      "name": "d1_fuentes",
+      "displayName": "P1 Fuentes de Evidencia",
+      "queryLines": [
+        "SELECT\n",
+        "  evidence_source AS fuente,\n",
+        "  COUNT(*) AS registros,\n",
+        "  ROUND(COUNT(*) * 100.0 / SUM(COUNT(*)) OVER (), 1) AS pct\n",
+        "FROM\n",
+        "  demos.skills_empleados.skill_evidence\n",
+        "GROUP BY\n",
+        "  evidence_source\n",
+        "ORDER BY\n",
+        "  registros DESC"
+      ]
+    },
+    {
+      "name": "d5_shortlist",
+      "displayName": "P5 Shortlist",
+      "queryLines": [
+        "SELECT\n",
+        "  rank_position AS posicion,\n",
+        "  employee_id,\n",
+        "  vacancy_title AS vacante,\n",
+        "  overall_fit_score AS score,\n",
+        "  match_tier AS tier,\n",
+        "  ai_explanation AS explicacion,\n",
+        "  recruiter_action AS accion\n",
+        "FROM\n",
+        "  demos.skills_empleados.gold_recruiting_shortlist\n",
+        "ORDER BY\n",
+        "  vacancy_title,\n",
+        "  rank_position\n",
+        "LIMIT 30"
+      ]
+    },
+    {
+      "name": "d3_selfmanager",
+      "displayName": "P3 Self vs Manager",
+      "queryLines": [
+        "SELECT\n",
+        "  employee_id,\n",
+        "  skill_name_en,\n",
+        "  self_declared_level AS nivel_autodeclarado,\n",
+        "  ROUND(manager_assessed_level, 1) AS nivel_manager,\n",
+        "  confidence_tier AS tier,\n",
+        "  CASE\n",
+        "    WHEN self_declared_level > manager_assessed_level + 1 THEN 'Sobreestimación'\n",
+        "    WHEN manager_assessed_level > self_declared_level + 1 THEN 'Infraestimación'\n",
+        "    ELSE 'Alineado'\n",
+        "  END AS tipo_discrepancia\n",
+        "FROM\n",
+        "  demos.skills_empleados.gold_skill_confidence\n",
+        "WHERE\n",
+        "  self_declared_level > 0\n",
+        "  AND manager_assessed_level > 0\n",
+        "ORDER BY\n",
+        "  ABS(self_declared_level - manager_assessed_level) DESC\n",
+        "LIMIT 100"
+      ]
+    },
+    {
+      "name": "d4_topgaps",
+      "displayName": "P4 Top Gaps Urgentes",
+      "queryLines": [
+        "SELECT\n",
+        "  skill_name_en AS skill,\n",
+        "  role_title AS rol,\n",
+        "  ROUND(SUM(priority_score), 1) AS prioridad_total,\n",
+        "  COUNT(DISTINCT employee_id) AS empleados_afectados\n",
+        "FROM\n",
+        "  demos.skills_empleados.gold_skill_gap\n",
+        "WHERE\n",
+        "  gap_severity IN ('critical_gap', 'moderate_gap')\n",
+        "GROUP BY\n",
+        "  skill_name_en,\n",
+        "  role_title\n",
+        "ORDER BY\n",
+        "  prioridad_total DESC\n",
+        "LIMIT 10"
+      ]
+    },
+    {
+      "name": "d5_demand",
+      "displayName": "P5 Demand vs Supply",
+      "queryLines": [
+        "SELECT\n",
+        "  skill_name_en AS skill,\n",
+        "  demand_vacancies AS vacantes_que_piden,\n",
+        "  supply_confident AS empleados_con_confidence,\n",
+        "  supply_demand_status AS estado\n",
+        "FROM\n",
+        "  demos.skills_empleados.v_skill_demand_supply\n",
+        "WHERE\n",
+        "  demand_vacancies > 0\n",
+        "ORDER BY\n",
+        "  demand_vacancies DESC\n",
+        "LIMIT 12"
+      ]
+    },
+    {
+      "name": "d6_frescura",
+      "displayName": "P6 Distribución Frescura",
+      "queryLines": [
+        "SELECT\n",
+        "  tier,\n",
+        "  COUNT(*) AS empleados,\n",
+        "  ROUND(AVG(dias_promedio_raw), 1) AS dias_promedio,\n",
+        "  ROUND(AVG(completitud_raw), 1) AS completitud_media\n",
+        "FROM\n",
+        "  (\n",
+        "    SELECT\n",
+        "      CASE\n",
+        "        WHEN days_since_last_update > 30 THEN 'Very Stale'\n",
+        "        WHEN days_since_last_update > 20 THEN 'Stale'\n",
+        "        WHEN days_since_last_update > 10 THEN 'Aging'\n",
+        "        ELSE 'Fresh'\n",
+        "      END AS tier,\n",
+        "      days_since_last_update AS dias_promedio_raw,\n",
+        "      profile_completeness AS completitud_raw\n",
+        "    FROM\n",
+        "      demos.skills_empleados.gold_profile_staleness\n",
+        "  )\n",
+        "GROUP BY\n",
+        "  tier\n",
+        "ORDER BY\n",
+        "  CASE tier\n",
+        "    WHEN 'Fresh' THEN 1\n",
+        "    WHEN 'Aging' THEN 2\n",
+        "    WHEN 'Stale' THEN 3\n",
+        "    WHEN 'Very Stale' THEN 4\n",
+        "    ELSE 5\n",
+        "  END"
+      ]
+    },
+    {
+      "name": "d3_heatmap",
+      "displayName": "P3 Heatmap Skills x Tier",
+      "queryLines": [
+        "WITH top_skills AS (\n",
+        "  SELECT\n",
+        "    skill_name_en\n",
+        "  FROM\n",
+        "    demos.skills_empleados.gold_skill_confidence\n",
+        "  GROUP BY\n",
+        "    skill_name_en\n",
+        "  HAVING\n",
+        "    COUNT(*) >= 5\n",
+        "  ORDER BY\n",
+        "    COUNT(*) DESC\n",
+        "  LIMIT 15\n",
+        ")\n",
+        "SELECT\n",
+        "  gc.skill_name_en AS skill,\n",
+        "  gc.confidence_tier AS tier,\n",
+        "  COUNT(DISTINCT gc.employee_id) AS empleados\n",
+        "FROM\n",
+        "  demos.skills_empleados.gold_skill_confidence gc\n",
+        "    INNER JOIN top_skills ts\n",
+        "      ON gc.skill_name_en = ts.skill_name_en\n",
+        "GROUP BY\n",
+        "  gc.skill_name_en,\n",
+        "  gc.confidence_tier"
+      ]
+    },
+    {
+      "name": "d4_peers",
+      "displayName": "P4 Posición vs Peers",
+      "queryLines": [
+        "SELECT\n",
+        "  peer_position AS posicion_vs_peers,\n",
+        "  COUNT(*) AS total,\n",
+        "  ROUND(AVG(actual_confidence), 1) AS confidence_promedio\n",
+        "FROM\n",
+        "  demos.skills_empleados.gold_skill_gap\n",
+        "WHERE\n",
+        "  peer_position IS NOT NULL\n",
+        "GROUP BY\n",
+        "  peer_position\n",
+        "ORDER BY\n",
+        "  CASE peer_position\n",
+        "    WHEN 'Above P75 (Top Quartile)' THEN 1\n",
+        "    WHEN 'Above Median' THEN 2\n",
+        "    WHEN 'Below Median' THEN 3\n",
+        "    WHEN 'Bottom Quartile' THEN 4\n",
+        "  END"
+      ]
+    },
+    {
+      "name": "d5_pipeline",
+      "displayName": "P5 Pipeline",
+      "queryLines": [
+        "SELECT\n",
+        "  vacancy_title AS vacante,\n",
+        "  total_shortlisted AS candidatos,\n",
+        "  top_matches,\n",
+        "  strong_fits,\n",
+        "  potential_fits,\n",
+        "  best_fit_score,\n",
+        "  pipeline_health,\n",
+        "  days_to_fill_target\n",
+        "FROM\n",
+        "  demos.skills_empleados.v_recruiting_pipeline\n",
+        "ORDER BY\n",
+        "  CASE pipeline_health\n",
+        "    WHEN 'Critical' THEN 1\n",
+        "    WHEN 'At Risk' THEN 2\n",
+        "    WHEN 'Moderate' THEN 3\n",
+        "    ELSE 4\n",
+        "  END"
+      ]
+    },
+    {
+      "name": "d4_plan",
+      "displayName": "P4 Plan de Desarrollo",
+      "queryLines": [
+        "SELECT\n",
+        "  employee_id,\n",
+        "  role_title AS rol,\n",
+        "  skill_name_en AS skill,\n",
+        "  gap_severity AS severidad,\n",
+        "  actual_confidence AS confidence_actual,\n",
+        "  gap_points AS brecha,\n",
+        "  peer_position AS vs_peers,\n",
+        "  recommended_action AS accion_recomendada\n",
+        "FROM\n",
+        "  demos.skills_empleados.gold_skill_gap\n",
+        "WHERE\n",
+        "  gap_severity IN ('critical_gap', 'moderate_gap')\n",
+        "ORDER BY\n",
+        "  priority_score DESC\n",
+        "LIMIT 25"
+      ]
+    },
+    {
+      "name": "d4_kpis",
+      "displayName": "P4 KPIs Gaps",
+      "queryLines": [
+        "SELECT\n",
+        "  SUM(\n",
+        "    CASE\n",
+        "      WHEN gap_severity = 'critical_gap' THEN 1\n",
+        "      ELSE 0\n",
+        "    END\n",
+        "  ) AS gaps_criticos,\n",
+        "  SUM(\n",
+        "    CASE\n",
+        "      WHEN gap_severity = 'moderate_gap' THEN 1\n",
+        "      ELSE 0\n",
+        "    END\n",
+        "  ) AS gaps_moderados,\n",
+        "  SUM(\n",
+        "    CASE\n",
+        "      WHEN gap_severity = 'growth_opportunity' THEN 1\n",
+        "      ELSE 0\n",
+        "    END\n",
+        "  ) AS oportunidades,\n",
+        "  SUM(\n",
+        "    CASE\n",
+        "      WHEN gap_severity IN ('strength', 'superstar') THEN 1\n",
+        "      ELSE 0\n",
+        "    END\n",
+        "  ) AS fortalezas\n",
+        "FROM\n",
+        "  demos.skills_empleados.gold_skill_gap"
+      ]
+    },
+    {
+      "name": "d6_scatter",
+      "displayName": "P6 Staleness vs Confianza",
+      "queryLines": [
+        "SELECT\n",
+        "  days_since_last_update AS dias_sin_actualizar,\n",
+        "  avg_confidence AS confianza_promedio,\n",
+        "  CASE\n",
+        "    WHEN days_since_last_update > 30 THEN 'Very Stale'\n",
+        "    WHEN days_since_last_update > 20 THEN 'Stale'\n",
+        "    WHEN days_since_last_update > 10 THEN 'Aging'\n",
+        "    ELSE 'Fresh'\n",
+        "  END AS tier,\n",
+        "  profile_completeness AS completitud\n",
+        "FROM\n",
+        "  demos.skills_empleados.gold_profile_staleness"
+      ]
+    },
+    {
+      "name": "d6_accion",
+      "displayName": "P6 Lista de Acción",
+      "queryLines": [
+        "SELECT\n",
+        "  employee_id,\n",
+        "  CASE\n",
+        "    WHEN days_since_last_update > 30 THEN 'Very Stale'\n",
+        "    WHEN days_since_last_update > 20 THEN 'Stale'\n",
+        "    WHEN days_since_last_update > 10 THEN 'Aging'\n",
+        "    ELSE 'Fresh'\n",
+        "  END AS frescura,\n",
+        "  days_since_last_update AS dias,\n",
+        "  CASE\n",
+        "    WHEN days_since_last_update > 30 THEN 'escalation'\n",
+        "    WHEN days_since_last_update > 20 THEN 'hrbp_alert'\n",
+        "    WHEN days_since_last_update > 10 THEN 'email_reminder'\n",
+        "    ELSE 'soft_nudge'\n",
+        "  END AS tipo_alerta,\n",
+        "  profile_completeness AS completitud,\n",
+        "  recommended_action AS accion\n",
+        "FROM\n",
+        "  demos.skills_empleados.gold_profile_staleness\n",
+        "WHERE\n",
+        "  days_since_last_update > 5\n",
+        "ORDER BY\n",
+        "  days_since_last_update DESC\n",
+        "LIMIT 20"
+      ]
+    },
+    {
+      "name": "d6_nudges",
+      "displayName": "P6 Nudges Pendientes",
+      "queryLines": [
+        "SELECT\n",
+        "  tipo_nudge,\n",
+        "  COUNT(*) AS empleados,\n",
+        "  tier\n",
+        "FROM\n",
+        "  (\n",
+        "    SELECT\n",
+        "      CASE\n",
+        "        WHEN days_since_last_update > 30 THEN 'escalation'\n",
+        "        WHEN days_since_last_update > 20 THEN 'hrbp_alert'\n",
+        "        WHEN days_since_last_update > 10 THEN 'email_reminder'\n",
+        "        WHEN\n",
+        "          days_since_last_update > 5\n",
+        "          OR profile_completeness < 85\n",
+        "        THEN\n",
+        "          'soft_nudge'\n",
+        "      END AS tipo_nudge,\n",
+        "      CASE\n",
+        "        WHEN days_since_last_update > 30 THEN 'Very Stale'\n",
+        "        WHEN days_since_last_update > 20 THEN 'Stale'\n",
+        "        WHEN days_since_last_update > 10 THEN 'Aging'\n",
+        "        ELSE 'Fresh'\n",
+        "      END AS tier\n",
+        "    FROM\n",
+        "      demos.skills_empleados.gold_profile_staleness\n",
+        "    WHERE\n",
+        "      days_since_last_update > 5\n",
+        "      OR profile_completeness < 85\n",
+        "  )\n",
+        "WHERE\n",
+        "  tipo_nudge IS NOT NULL\n",
+        "GROUP BY\n",
+        "  tipo_nudge,\n",
+        "  tier\n",
+        "ORDER BY\n",
+        "  CASE tipo_nudge\n",
+        "    WHEN 'escalation' THEN 1\n",
+        "    WHEN 'hrbp_alert' THEN 2\n",
+        "    WHEN 'email_reminder' THEN 3\n",
+        "    WHEN 'soft_nudge' THEN 4\n",
+        "  END"
+      ]
+    }
+  ],
+  "pages": [
+    {
+      "name": "418594cb",
+      "displayName": "Adopción y Cobertura",
+      "layout": [
+        {
+          "widget": {
+            "name": "kpi1",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "d1_kpis",
+                  "fields": [
+                    {
+                      "name": "empleados_perfilados",
+                      "expression": "`empleados_perfilados`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "frame": {
+                "showTitle": true,
+                "title": "Empleados Perfilados"
+              },
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "empleados_perfilados",
+                  "displayName": "Empleados"
+                }
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 0,
+            "width": 3,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "kpi2",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "d1_kpis",
+                  "fields": [
+                    {
+                      "name": "skills_en_catalogo",
+                      "expression": "`skills_en_catalogo`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "frame": {
+                "showTitle": true,
+                "title": "Skills en Catálogo"
+              },
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "skills_en_catalogo",
+                  "displayName": "Skills"
+                }
+              }
+            }
+          },
+          "position": {
+            "x": 3,
+            "y": 0,
+            "width": 3,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "kpi3",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "d1_kpis",
+                  "fields": [
+                    {
+                      "name": "asignaciones_skill_empleado",
+                      "expression": "`asignaciones_skill_empleado`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "frame": {
+                "showTitle": true,
+                "title": "Asignaciones Totales"
+              },
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "asignaciones_skill_empleado",
+                  "displayName": "Asignaciones"
+                }
+              }
+            }
+          },
+          "position": {
+            "x": 6,
+            "y": 0,
+            "width": 3,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "kpi4",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "d1_kpis",
+                  "fields": [
+                    {
+                      "name": "skills_promedio_por_persona",
+                      "expression": "`skills_promedio_por_persona`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "frame": {
+                "showTitle": true,
+                "title": "Skills Promedio"
+              },
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "skills_promedio_por_persona",
+                  "displayName": "Avg/Persona"
+                }
+              }
+            }
+          },
+          "position": {
+            "x": 9,
+            "y": 0,
+            "width": 3,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "cobertura",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "d1_cobertura",
+                  "fields": [
+                    {
+                      "name": "pct_cobertura_verificada",
+                      "expression": "`pct_cobertura_verificada`"
+                    },
+                    {
+                      "name": "departamento",
+                      "expression": "`departamento`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "frame": {
+                "showTitle": true,
+                "title": "Cobertura por Departamento"
+              },
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "pct_cobertura_verificada",
+                  "displayName": "% Cobertura Verificada",
+                  "scale": {
+                    "type": "quantitative"
+                  }
+                },
+                "y": {
+                  "fieldName": "departamento",
+                  "displayName": "Departamento",
+                  "scale": {
+                    "type": "categorical"
+                  }
+                },
+                "label": {
+                  "show": true
+                }
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 3,
+            "width": 6,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "ritmo",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "d1_ritmo",
+                  "fields": [
+                    {
+                      "name": "mes",
+                      "expression": "`mes`"
+                    },
+                    {
+                      "name": "nuevas_evidencias",
+                      "expression": "`nuevas_evidencias`"
+                    },
+                    {
+                      "name": "empleados_activos",
+                      "expression": "`empleados_activos`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "frame": {
+                "showTitle": true,
+                "title": "Ritmo de Perfilamiento"
+              },
+              "widgetType": "line",
+              "encodings": {
+                "x": {
+                  "fieldName": "mes",
+                  "displayName": "Mes",
+                  "scale": {
+                    "type": "temporal"
+                  }
+                },
+                "y": {
+                  "fields": [
+                    {
+                      "fieldName": "nuevas_evidencias",
+                      "displayName": "Nuevas Evidencias"
+                    },
+                    {
+                      "fieldName": "empleados_activos",
+                      "displayName": "Empleados Activos"
+                    }
+                  ],
+                  "scale": {
+                    "type": "quantitative"
+                  }
+                },
+                "label": {
+                  "show": false
+                }
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 9,
+            "width": 12,
+            "height": 5
+          }
+        },
+        {
+          "widget": {
+            "name": "fuentes_pie",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "d1_fuentes",
+                  "fields": [
+                    {
+                      "name": "registros",
+                      "expression": "`registros`"
+                    },
+                    {
+                      "name": "fuente",
+                      "expression": "`fuente`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "frame": {
+                "title": "Fuentes de Evidencia",
+                "showTitle": true
+              },
+              "widgetType": "pie",
+              "encodings": {
+                "angle": {
+                  "fieldName": "registros",
+                  "scale": {
+                    "type": "quantitative"
+                  }
+                },
+                "color": {
+                  "fieldName": "fuente",
+                  "scale": {
+                    "type": "categorical"
+                  }
+                },
+                "label": {
+                  "show": true
+                }
+              }
+            }
+          },
+          "position": {
+            "x": 6,
+            "y": 3,
+            "width": 6,
+            "height": 6
+          }
+        }
+      ],
+      "pageType": "PAGE_TYPE_CANVAS",
+      "layoutVersion": "GRID_V1"
+    },
+    {
+      "name": "taxonomia",
+      "displayName": "Taxonomía",
+      "layout": [
+        {
+          "widget": {
+            "name": "normalizacion_bar",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "d2_normalizacion",
+                  "fields": [
+                    {
+                      "name": "metodo",
+                      "expression": "`metodo`"
+                    },
+                    {
+                      "name": "skills_normalizadas",
+                      "expression": "`skills_normalizadas`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "frame": {
+                "title": "Normalización por Método",
+                "showTitle": true
+              },
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "metodo",
+                  "axis": {
+                    "title": "Método"
+                  },
+                  "scale": {
+                    "type": "categorical"
+                  }
+                },
+                "y": {
+                  "fieldName": "skills_normalizadas",
+                  "axis": {
+                    "title": "Skills Normalizadas"
+                  },
+                  "scale": {
+                    "type": "quantitative"
+                  }
+                },
+                "label": {
+                  "show": true
+                }
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 0,
+            "width": 6,
+            "height": 7
+          }
+        },
+        {
+          "widget": {
+            "name": "pendientes_table",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "d2_pendientes",
+                  "fields": [
+                    {
+                      "name": "skill_detectada",
+                      "expression": "`skill_detectada`"
+                    },
+                    {
+                      "name": "idioma",
+                      "expression": "`idioma`"
+                    },
+                    {
+                      "name": "apariciones",
+                      "expression": "`apariciones`"
+                    },
+                    {
+                      "name": "cvs_distintos",
+                      "expression": "`cvs_distintos`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "frame": {
+                "title": "Skills Pendientes de Aprobación",
+                "showTitle": true
+              },
+              "widgetType": "table",
+              "encodings": {
+                "columns": [
+                  {
+                    "fieldName": "skill_detectada",
+                    "displayName": "Skill Detectada"
+                  },
+                  {
+                    "fieldName": "idioma",
+                    "displayName": "Idioma"
+                  },
+                  {
+                    "fieldName": "apariciones",
+                    "contentAlignment": "right",
+                    "displayName": "Apariciones"
+                  },
+                  {
+                    "fieldName": "cvs_distintos",
+                    "contentAlignment": "right",
+                    "displayName": "CVs Distintos"
+                  }
+                ]
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 7,
+            "width": 6,
+            "height": 7
+          }
+        },
+        {
+          "widget": {
+            "name": "sinonimos_table",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "d2_sinonimos",
+                  "fields": [
+                    {
+                      "name": "sinonimo_detectado",
+                      "expression": "`sinonimo_detectado`"
+                    },
+                    {
+                      "name": "skill_canonica",
+                      "expression": "`skill_canonica`"
+                    },
+                    {
+                      "name": "idioma",
+                      "expression": "`idioma`"
+                    },
+                    {
+                      "name": "tipo",
+                      "expression": "`tipo`"
+                    },
+                    {
+                      "name": "similitud",
+                      "expression": "`similitud`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "frame": {
+                "title": "Sinónimos IA Detectados",
+                "showTitle": true
+              },
+              "widgetType": "table",
+              "encodings": {
+                "columns": [
+                  {
+                    "fieldName": "sinonimo_detectado",
+                    "displayName": "Sinónimo"
+                  },
+                  {
+                    "fieldName": "skill_canonica",
+                    "displayName": "Skill Canónica"
+                  },
+                  {
+                    "fieldName": "idioma",
+                    "displayName": "Idioma"
+                  },
+                  {
+                    "fieldName": "tipo",
+                    "displayName": "Tipo"
+                  },
+                  {
+                    "fieldName": "similitud",
+                    "contentAlignment": "right",
+                    "displayName": "Similitud"
+                  }
+                ]
+              }
+            }
+          },
+          "position": {
+            "x": 6,
+            "y": 7,
+            "width": 6,
+            "height": 7
+          }
+        },
+        {
+          "widget": {
+            "name": "idioma_bar",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "d2_idioma",
+                  "fields": [
+                    {
+                      "name": "metodo",
+                      "expression": "`metodo`"
+                    },
+                    {
+                      "name": "idioma_origen",
+                      "expression": "`idioma_origen`"
+                    },
+                    {
+                      "name": "total",
+                      "expression": "`total`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "frame": {
+                "title": "Normalización por Idioma",
+                "showTitle": true
+              },
+              "mark": {
+                "layout": "group"
+              },
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "idioma_origen",
+                  "axis": {
+                    "title": "Idioma Origen"
+                  },
+                  "scale": {
+                    "type": "categorical"
+                  }
+                },
+                "y": {
+                  "fieldName": "total",
+                  "axis": {
+                    "title": "Total Skills"
+                  },
+                  "scale": {
+                    "type": "quantitative"
+                  }
+                },
+                "color": {
+                  "fieldName": "metodo",
+                  "scale": {
+                    "type": "categorical"
+                  }
+                },
+                "label": {
+                  "show": false
+                }
+              }
+            }
+          },
+          "position": {
+            "x": 6,
+            "y": 0,
+            "width": 6,
+            "height": 7
+          }
+        }
+      ],
+      "pageType": "PAGE_TYPE_CANVAS",
+      "layoutVersion": "GRID_V1"
+    },
+    {
+      "name": "confianza",
+      "displayName": "Confianza",
+      "layout": [
+        {
+          "widget": {
+            "name": "tiers_bar",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "d3_tiers",
+                  "fields": [
+                    {
+                      "name": "nivel_confianza",
+                      "expression": "`nivel_confianza`"
+                    },
+                    {
+                      "name": "total_asignaciones",
+                      "expression": "`total_asignaciones`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "frame": {
+                "title": "Distribución por Nivel de Confianza",
+                "showTitle": true
+              },
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "nivel_confianza",
+                  "axis": {
+                    "title": "Nivel de Confianza"
+                  },
+                  "scale": {
+                    "type": "categorical"
+                  }
+                },
+                "y": {
+                  "fieldName": "total_asignaciones",
+                  "axis": {
+                    "title": "Total Asignaciones"
+                  },
+                  "scale": {
+                    "type": "quantitative"
+                  }
+                },
+                "color": {
+                  "fieldName": "nivel_confianza",
+                  "scale": {
+                    "type": "categorical",
+                    "mappings": [
+                      {
+                        "value": "Expert Verified",
+                        "color": "#5BC500"
+                      },
+                      {
+                        "value": "Confident",
+                        "color": "#019DF4"
+                      },
+                      {
+                        "value": "Developing",
+                        "color": "#FFC300"
+                      },
+                      {
+                        "value": "Declared",
+                        "color": "#FF6B35"
+                      },
+                      {
+                        "value": "Unverified",
+                        "color": "#8C9AA5"
+                      }
+                    ]
+                  }
+                },
+                "label": {
+                  "show": true
+                }
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 0,
+            "width": 6,
+            "height": 7
+          }
+        },
+        {
+          "widget": {
+            "name": "endorsements_bar",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "d3_endorsements",
+                  "fields": [
+                    {
+                      "name": "pct_sin_manager",
+                      "expression": "`pct_sin_manager`"
+                    },
+                    {
+                      "name": "categoria",
+                      "expression": "`categoria`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "frame": {
+                "title": "Endorsements Pendientes",
+                "showTitle": true
+              },
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "pct_sin_manager",
+                  "axis": {
+                    "title": "% Sin Endorsement Manager"
+                  },
+                  "scale": {
+                    "type": "quantitative"
+                  }
+                },
+                "y": {
+                  "fieldName": "categoria",
+                  "axis": {
+                    "title": "Categoría"
+                  },
+                  "scale": {
+                    "type": "categorical"
+                  }
+                },
+                "label": {
+                  "show": true
+                }
+              }
+            }
+          },
+          "position": {
+            "x": 6,
+            "y": 0,
+            "width": 6,
+            "height": 7
+          }
+        },
+        {
+          "widget": {
+            "name": "scatter_selfmanager",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "d3_selfmanager",
+                  "fields": [
+                    {
+                      "name": "tipo_discrepancia",
+                      "expression": "`tipo_discrepancia`"
+                    },
+                    {
+                      "name": "nivel_autodeclarado",
+                      "expression": "`nivel_autodeclarado`"
+                    },
+                    {
+                      "name": "nivel_manager",
+                      "expression": "`nivel_manager`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "frame": {
+                "title": "Self vs Manager Assessment",
+                "showTitle": true
+              },
+              "widgetType": "scatter",
+              "encodings": {
+                "x": {
+                  "fieldName": "nivel_autodeclarado",
+                  "axis": {
+                    "title": "Nivel Autodeclarado"
+                  },
+                  "scale": {
+                    "type": "quantitative"
+                  }
+                },
+                "y": {
+                  "fieldName": "nivel_manager",
+                  "axis": {
+                    "title": "Nivel Manager"
+                  },
+                  "scale": {
+                    "type": "quantitative"
+                  }
+                },
+                "color": {
+                  "fieldName": "tipo_discrepancia",
+                  "scale": {
+                    "type": "categorical",
+                    "mappings": [
+                      {
+                        "value": "Alineado",
+                        "color": "#5BC500"
+                      },
+                      {
+                        "value": "Sobreestimación",
+                        "color": "#FFC300"
+                      },
+                      {
+                        "value": "Infraestimación",
+                        "color": "#FF6B35"
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          "position": {
+            "x": 6,
+            "y": 7,
+            "width": 6,
+            "height": 7
+          }
+        },
+        {
+          "widget": {
+            "name": "heatmap_skills",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "d3_heatmap",
+                  "fields": [
+                    {
+                      "name": "empleados",
+                      "expression": "`empleados`"
+                    },
+                    {
+                      "name": "tier",
+                      "expression": "`tier`"
+                    },
+                    {
+                      "name": "skill",
+                      "expression": "`skill`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "frame": {
+                "title": "Skills × Nivel de Confianza",
+                "showTitle": true
+              },
+              "widgetType": "heatmap",
+              "encodings": {
+                "x": {
+                  "fieldName": "tier",
+                  "axis": {
+                    "title": "Tier"
+                  },
+                  "scale": {
+                    "type": "categorical"
+                  }
+                },
+                "y": {
+                  "fieldName": "skill",
+                  "axis": {
+                    "title": "Skill"
+                  },
+                  "scale": {
+                    "type": "categorical"
+                  }
+                },
+                "color": {
+                  "fieldName": "empleados",
+                  "scale": {
+                    "type": "quantitative",
+                    "colorRamp": {
+                      "mode": "custom-sequential",
+                      "colors": {
+                        "start": "#112E42",
+                        "end": "#019DF4"
+                      }
+                    }
+                  }
+                },
+                "label": {
+                  "show": true
+                }
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 7,
+            "width": 6,
+            "height": 7
+          }
+        }
+      ],
+      "pageType": "PAGE_TYPE_CANVAS",
+      "layoutVersion": "GRID_V1"
+    },
+    {
+      "name": "gaps",
+      "displayName": "Gaps de Skills",
+      "layout": [
+        {
+          "widget": {
+            "name": "kpi_criticos",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "d4_kpis",
+                  "fields": [
+                    {
+                      "name": "gaps_criticos",
+                      "expression": "`gaps_criticos`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "frame": {
+                "showTitle": true,
+                "title": "Gaps Críticos"
+              },
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "gaps_criticos",
+                  "displayName": "Críticos"
+                }
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 0,
+            "width": 3,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "kpi_moderados",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "d4_kpis",
+                  "fields": [
+                    {
+                      "name": "gaps_moderados",
+                      "expression": "`gaps_moderados`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "frame": {
+                "showTitle": true,
+                "title": "Gaps Moderados"
+              },
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "gaps_moderados",
+                  "displayName": "Moderados"
+                }
+              }
+            }
+          },
+          "position": {
+            "x": 3,
+            "y": 0,
+            "width": 3,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "kpi_oportunidades",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "d4_kpis",
+                  "fields": [
+                    {
+                      "name": "oportunidades",
+                      "expression": "`oportunidades`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "frame": {
+                "showTitle": true,
+                "title": "Oportunidades"
+              },
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "oportunidades",
+                  "displayName": "Oportunidades"
+                }
+              }
+            }
+          },
+          "position": {
+            "x": 6,
+            "y": 0,
+            "width": 3,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "kpi_fortalezas",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "d4_kpis",
+                  "fields": [
+                    {
+                      "name": "fortalezas",
+                      "expression": "`fortalezas`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "frame": {
+                "showTitle": true,
+                "title": "Fortalezas"
+              },
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "fortalezas",
+                  "displayName": "Fortalezas"
+                }
+              }
+            }
+          },
+          "position": {
+            "x": 9,
+            "y": 0,
+            "width": 3,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "topgaps_bar",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "d4_topgaps",
+                  "fields": [
+                    {
+                      "name": "prioridad_total",
+                      "expression": "`prioridad_total`"
+                    },
+                    {
+                      "name": "skill",
+                      "expression": "`skill`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "frame": {
+                "title": "Top 10 Gaps Urgentes",
+                "showTitle": true
+              },
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "prioridad_total",
+                  "axis": {
+                    "title": "Prioridad Total"
+                  },
+                  "scale": {
+                    "type": "quantitative"
+                  }
+                },
+                "y": {
+                  "fieldName": "skill",
+                  "axis": {
+                    "title": "Skill"
+                  },
+                  "scale": {
+                    "type": "categorical"
+                  }
+                },
+                "label": {
+                  "show": true
+                }
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 3,
+            "width": 6,
+            "height": 7
+          }
+        },
+        {
+          "widget": {
+            "name": "peers_bar",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "d4_peers",
+                  "fields": [
+                    {
+                      "name": "posicion_vs_peers",
+                      "expression": "`posicion_vs_peers`"
+                    },
+                    {
+                      "name": "total",
+                      "expression": "`total`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "frame": {
+                "title": "Posición vs Peers",
+                "showTitle": true
+              },
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "posicion_vs_peers",
+                  "axis": {
+                    "title": "Posición vs Peers"
+                  },
+                  "scale": {
+                    "type": "categorical"
+                  }
+                },
+                "y": {
+                  "fieldName": "total",
+                  "axis": {
+                    "title": "Total Empleados"
+                  },
+                  "scale": {
+                    "type": "quantitative"
+                  }
+                },
+                "label": {
+                  "show": true
+                }
+              }
+            }
+          },
+          "position": {
+            "x": 6,
+            "y": 3,
+            "width": 6,
+            "height": 7
+          }
+        },
+        {
+          "widget": {
+            "name": "plan_table",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "d4_plan",
+                  "fields": [
+                    {
+                      "name": "employee_id",
+                      "expression": "`employee_id`"
+                    },
+                    {
+                      "name": "rol",
+                      "expression": "`rol`"
+                    },
+                    {
+                      "name": "skill",
+                      "expression": "`skill`"
+                    },
+                    {
+                      "name": "severidad",
+                      "expression": "`severidad`"
+                    },
+                    {
+                      "name": "confidence_actual",
+                      "expression": "`confidence_actual`"
+                    },
+                    {
+                      "name": "brecha",
+                      "expression": "`brecha`"
+                    },
+                    {
+                      "name": "vs_peers",
+                      "expression": "`vs_peers`"
+                    },
+                    {
+                      "name": "accion_recomendada",
+                      "expression": "`accion_recomendada`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "frame": {
+                "title": "Plan de Desarrollo",
+                "showTitle": true
+              },
+              "widgetType": "table",
+              "encodings": {
+                "columns": [
+                  {
+                    "fieldName": "employee_id",
+                    "displayName": "Employee"
+                  },
+                  {
+                    "fieldName": "rol",
+                    "displayName": "Rol"
+                  },
+                  {
+                    "fieldName": "skill",
+                    "displayName": "Skill"
+                  },
+                  {
+                    "fieldName": "severidad",
+                    "displayName": "Severidad"
+                  },
+                  {
+                    "fieldName": "confidence_actual",
+                    "contentAlignment": "right",
+                    "displayName": "Confianza"
+                  },
+                  {
+                    "fieldName": "brecha",
+                    "contentAlignment": "right",
+                    "displayName": "Brecha"
+                  },
+                  {
+                    "fieldName": "vs_peers",
+                    "displayName": "vs Peers"
+                  },
+                  {
+                    "fieldName": "accion_recomendada",
+                    "displayName": "Acción"
+                  }
+                ]
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 10,
+            "width": 12,
+            "height": 7
+          }
+        }
+      ],
+      "pageType": "PAGE_TYPE_CANVAS",
+      "layoutVersion": "GRID_V1"
+    },
+    {
+      "name": "recruiting",
+      "displayName": "Recruiting",
+      "layout": [
+        {
+          "widget": {
+            "name": "pipeline_bar",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "d5_pipeline",
+                  "fields": [
+                    {
+                      "name": "pipeline_health",
+                      "expression": "`pipeline_health`"
+                    },
+                    {
+                      "name": "candidatos",
+                      "expression": "`candidatos`"
+                    },
+                    {
+                      "name": "vacante",
+                      "expression": "`vacante`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "frame": {
+                "title": "Pipeline Health por Vacante",
+                "showTitle": true
+              },
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "candidatos",
+                  "axis": {
+                    "title": "Candidatos"
+                  },
+                  "scale": {
+                    "type": "quantitative"
+                  }
+                },
+                "y": {
+                  "fieldName": "vacante",
+                  "axis": {
+                    "title": "Vacante"
+                  },
+                  "scale": {
+                    "type": "categorical"
+                  }
+                },
+                "color": {
+                  "fieldName": "pipeline_health",
+                  "scale": {
+                    "type": "categorical",
+                    "mappings": [
+                      {
+                        "value": "Healthy",
+                        "color": "#5BC500"
+                      },
+                      {
+                        "value": "Moderate",
+                        "color": "#FFC300"
+                      },
+                      {
+                        "value": "At Risk",
+                        "color": "#FF6B35"
+                      },
+                      {
+                        "value": "Critical",
+                        "color": "#E63780"
+                      }
+                    ]
+                  }
+                },
+                "label": {
+                  "show": true
+                }
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 0,
+            "width": 6,
+            "height": 7
+          }
+        },
+        {
+          "widget": {
+            "name": "demand_bar",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "d5_demand",
+                  "fields": [
+                    {
+                      "name": "estado",
+                      "expression": "`estado`"
+                    },
+                    {
+                      "name": "vacantes_que_piden",
+                      "expression": "`vacantes_que_piden`"
+                    },
+                    {
+                      "name": "skill",
+                      "expression": "`skill`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "frame": {
+                "title": "Demand vs Supply, Top Skills",
+                "showTitle": true
+              },
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "vacantes_que_piden",
+                  "axis": {
+                    "title": "Vacantes que Piden"
+                  },
+                  "scale": {
+                    "type": "quantitative"
+                  }
+                },
+                "y": {
+                  "fieldName": "skill",
+                  "axis": {
+                    "title": "Skill"
+                  },
+                  "scale": {
+                    "type": "categorical"
+                  }
+                },
+                "color": {
+                  "fieldName": "estado",
+                  "scale": {
+                    "type": "categorical",
+                    "mappings": [
+                      {
+                        "value": "Balanced",
+                        "color": "#5BC500"
+                      },
+                      {
+                        "value": "No Demand",
+                        "color": "#8C9AA5"
+                      }
+                    ]
+                  }
+                },
+                "label": {
+                  "show": true
+                }
+              }
+            }
+          },
+          "position": {
+            "x": 6,
+            "y": 0,
+            "width": 6,
+            "height": 7
+          }
+        },
+        {
+          "widget": {
+            "name": "shortlist_table",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "d5_shortlist",
+                  "fields": [
+                    {
+                      "name": "posicion",
+                      "expression": "`posicion`"
+                    },
+                    {
+                      "name": "employee_id",
+                      "expression": "`employee_id`"
+                    },
+                    {
+                      "name": "vacante",
+                      "expression": "`vacante`"
+                    },
+                    {
+                      "name": "score",
+                      "expression": "`score`"
+                    },
+                    {
+                      "name": "tier",
+                      "expression": "`tier`"
+                    },
+                    {
+                      "name": "explicacion",
+                      "expression": "`explicacion`"
+                    },
+                    {
+                      "name": "accion",
+                      "expression": "`accion`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "frame": {
+                "title": "Shortlist Candidatos",
+                "showTitle": true
+              },
+              "widgetType": "table",
+              "encodings": {
+                "columns": [
+                  {
+                    "fieldName": "posicion",
+                    "contentAlignment": "center",
+                    "displayName": "#"
+                  },
+                  {
+                    "fieldName": "employee_id",
+                    "displayName": "Employee"
+                  },
+                  {
+                    "fieldName": "vacante",
+                    "displayName": "Vacante"
+                  },
+                  {
+                    "fieldName": "score",
+                    "contentAlignment": "right",
+                    "displayName": "Score"
+                  },
+                  {
+                    "fieldName": "tier",
+                    "displayName": "Tier"
+                  },
+                  {
+                    "fieldName": "explicacion",
+                    "displayName": "Explicación IA"
+                  },
+                  {
+                    "fieldName": "accion",
+                    "displayName": "Acción"
+                  }
+                ]
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 7,
+            "width": 12,
+            "height": 7
+          }
+        }
+      ],
+      "pageType": "PAGE_TYPE_CANVAS",
+      "layoutVersion": "GRID_V1"
+    },
+    {
+      "name": "frescura",
+      "displayName": "Frescura",
+      "layout": [
+        {
+          "widget": {
+            "name": "frescura_bar",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "d6_frescura",
+                  "fields": [
+                    {
+                      "name": "tier",
+                      "expression": "`tier`"
+                    },
+                    {
+                      "name": "empleados",
+                      "expression": "`empleados`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "frame": {
+                "title": "Distribución de Frescura",
+                "showTitle": true
+              },
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "tier",
+                  "axis": {
+                    "title": "Staleness Tier"
+                  },
+                  "scale": {
+                    "type": "categorical"
+                  }
+                },
+                "y": {
+                  "fieldName": "empleados",
+                  "axis": {
+                    "title": "Empleados"
+                  },
+                  "scale": {
+                    "type": "quantitative"
+                  }
+                },
+                "color": {
+                  "fieldName": "tier",
+                  "scale": {
+                    "type": "categorical",
+                    "mappings": [
+                      {
+                        "value": "Fresh",
+                        "color": "#5BC500"
+                      },
+                      {
+                        "value": "Aging",
+                        "color": "#FFC300"
+                      },
+                      {
+                        "value": "Stale",
+                        "color": "#FF6B35"
+                      },
+                      {
+                        "value": "Very Stale",
+                        "color": "#E63780"
+                      },
+                      {
+                        "value": "Abandoned",
+                        "color": "#8C9AA5"
+                      }
+                    ]
+                  }
+                },
+                "label": {
+                  "show": true
+                }
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 0,
+            "width": 6,
+            "height": 7
+          }
+        },
+        {
+          "widget": {
+            "name": "nudges_bar",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "d6_nudges",
+                  "fields": [
+                    {
+                      "name": "tier",
+                      "expression": "`tier`"
+                    },
+                    {
+                      "name": "tipo_nudge",
+                      "expression": "`tipo_nudge`"
+                    },
+                    {
+                      "name": "empleados",
+                      "expression": "`empleados`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "frame": {
+                "title": "Nudges Pendientes por Tipo",
+                "showTitle": true
+              },
+              "mark": {
+                "layout": "stack"
+              },
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "tipo_nudge",
+                  "axis": {
+                    "title": "Tipo de Nudge"
+                  },
+                  "scale": {
+                    "type": "categorical"
+                  }
+                },
+                "y": {
+                  "fieldName": "empleados",
+                  "axis": {
+                    "title": "Empleados"
+                  },
+                  "scale": {
+                    "type": "quantitative"
+                  }
+                },
+                "color": {
+                  "fieldName": "tier",
+                  "scale": {
+                    "type": "categorical",
+                    "mappings": [
+                      {
+                        "value": "Fresh",
+                        "color": "#5BC500"
+                      },
+                      {
+                        "value": "Aging",
+                        "color": "#FFC300"
+                      },
+                      {
+                        "value": "Stale",
+                        "color": "#FF6B35"
+                      },
+                      {
+                        "value": "Very Stale",
+                        "color": "#E63780"
+                      },
+                      {
+                        "value": "Abandoned",
+                        "color": "#8C9AA5"
+                      }
+                    ]
+                  }
+                },
+                "label": {
+                  "show": false
+                }
+              }
+            }
+          },
+          "position": {
+            "x": 6,
+            "y": 0,
+            "width": 6,
+            "height": 7
+          }
+        },
+        {
+          "widget": {
+            "name": "scatter_staleness",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "d6_scatter",
+                  "fields": [
+                    {
+                      "name": "tier",
+                      "expression": "`tier`"
+                    },
+                    {
+                      "name": "dias_sin_actualizar",
+                      "expression": "`dias_sin_actualizar`"
+                    },
+                    {
+                      "name": "confianza_promedio",
+                      "expression": "`confianza_promedio`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "frame": {
+                "title": "Staleness vs Confianza",
+                "showTitle": true
+              },
+              "widgetType": "scatter",
+              "encodings": {
+                "x": {
+                  "fieldName": "dias_sin_actualizar",
+                  "axis": {
+                    "title": "Días sin Actualizar"
+                  },
+                  "scale": {
+                    "type": "quantitative"
+                  }
+                },
+                "y": {
+                  "fieldName": "confianza_promedio",
+                  "axis": {
+                    "title": "Confianza Promedio"
+                  },
+                  "scale": {
+                    "type": "quantitative"
+                  }
+                },
+                "color": {
+                  "fieldName": "tier",
+                  "scale": {
+                    "type": "categorical",
+                    "mappings": [
+                      {
+                        "value": "Fresh",
+                        "color": "#5BC500"
+                      },
+                      {
+                        "value": "Aging",
+                        "color": "#FFC300"
+                      },
+                      {
+                        "value": "Stale",
+                        "color": "#FF6B35"
+                      },
+                      {
+                        "value": "Very Stale",
+                        "color": "#E63780"
+                      },
+                      {
+                        "value": "Abandoned",
+                        "color": "#8C9AA5"
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 7,
+            "width": 6,
+            "height": 7
+          }
+        },
+        {
+          "widget": {
+            "name": "accion_table",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "d6_accion",
+                  "fields": [
+                    {
+                      "name": "employee_id",
+                      "expression": "`employee_id`"
+                    },
+                    {
+                      "name": "frescura",
+                      "expression": "`frescura`"
+                    },
+                    {
+                      "name": "dias",
+                      "expression": "`dias`"
+                    },
+                    {
+                      "name": "tipo_alerta",
+                      "expression": "`tipo_alerta`"
+                    },
+                    {
+                      "name": "completitud",
+                      "expression": "`completitud`"
+                    },
+                    {
+                      "name": "accion",
+                      "expression": "`accion`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "frame": {
+                "title": "Lista de Acción, Perfiles Stale",
+                "showTitle": true
+              },
+              "widgetType": "table",
+              "encodings": {
+                "columns": [
+                  {
+                    "fieldName": "employee_id",
+                    "displayName": "Employee"
+                  },
+                  {
+                    "fieldName": "frescura",
+                    "displayName": "Frescura"
+                  },
+                  {
+                    "fieldName": "dias",
+                    "contentAlignment": "right",
+                    "displayName": "Días"
+                  },
+                  {
+                    "fieldName": "tipo_alerta",
+                    "displayName": "Tipo Alerta"
+                  },
+                  {
+                    "fieldName": "completitud",
+                    "contentAlignment": "right",
+                    "displayName": "Completitud %"
+                  },
+                  {
+                    "fieldName": "accion",
+                    "displayName": "Acción Recomendada"
+                  }
+                ]
+              }
+            }
+          },
+          "position": {
+            "x": 6,
+            "y": 7,
+            "width": 6,
+            "height": 7
+          }
+        }
+      ],
+      "pageType": "PAGE_TYPE_CANVAS",
+      "layoutVersion": "GRID_V1"
+    }
+  ],
+  "uiSettings": {
+    "theme": {
+      "canvasBackgroundColor": {
+        "light": "#0B2739",
+        "dark": "#0B2739"
+      },
+      "widgetBackgroundColor": {
+        "light": "#112E42",
+        "dark": "#112E42"
+      },
+      "widgetBorderColor": {
+        "light": "#1A3A50",
+        "dark": "#1A3A50"
+      },
+      "fontColor": {
+        "light": "#FFFFFF",
+        "dark": "#FFFFFF"
+      },
+      "selectionColor": {
+        "light": "#019DF4",
+        "dark": "#019DF4"
+      },
+      "visualizationColors": [
+        "#019DF4",
+        "#5BC500",
+        "#E63780",
+        "#FFC300",
+        "#8C9AA5",
+        "#00D4AA",
+        "#FF6B35",
+        "#A855F7"
+      ],
+      "widgetHeaderAlignment": "LEFT",
+      "fontFamily": "Tahoma"
+    },
+    "applyModeEnabled": false
+  }
+}

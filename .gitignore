@@ -1,0 +1,22 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.env
+
+# Databricks CLI and local config
+.databricks/
+.databrickscfg
+
+# Editors and local AI tooling
+.vscode/
+.idea/
+.cursor/
+.mcp.json
+.ai-dev-kit/
+.claude/
+.DS_Store
+
+# Generated data (CVs are created at runtime in Unity Catalog volumes)
+*.pdf
