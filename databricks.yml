@@ -1,0 +1,74 @@
+bundle:
+  name: skills_intelligence_platform
+
+# Only one value is workspace-specific: the serverless SQL warehouse.
+# Pass it at deploy time, never commit it:
+#   databricks bundle deploy --var warehouse_id=<SQL_WAREHOUSE_ID> --profile <profile>
+variables:
+  warehouse_id:
+    description: ID of a serverless SQL warehouse (used by the AI/BI dashboard)
+
+targets:
+  dev:
+    default: true
+    workspace:
+      root_path: ~/.bundle/${bundle.name}/${bundle.target}
+
+resources:
+  jobs:
+    skills_pipeline:
+      name: skills-intelligence-pipeline
+      description: "Data pipeline: DDL, synthetic CVs, AI parsing and extraction, taxonomy, confidence, profiles, matching. Runs on serverless compute."
+      max_concurrent_runs: 1
+      environments:
+        - environment_key: default
+          spec:
+            client: "1"
+            dependencies:
+              - faker
+              - fpdf2
+      tasks:
+        - task_key: t00_ddl
+          environment_key: default
+          notebook_task:
+            notebook_path: ./skills_empleados/00_setup_schema_ddl.py
+        - task_key: t01_generate_cvs
+          depends_on: [{task_key: t00_ddl}]
+          environment_key: default
+          notebook_task:
+            notebook_path: ./skills_empleados/01_generate_synthetic_cvs.py
+            base_parameters:
+              cvs_per_language: "20"
+        - task_key: t02_document_processing
+          depends_on: [{task_key: t01_generate_cvs}]
+          environment_key: default
+          notebook_task:
+            notebook_path: ./skills_empleados/02_document_processing.py
+        - task_key: t03_taxonomy
+          depends_on: [{task_key: t02_document_processing}]
+          environment_key: default
+          notebook_task:
+            notebook_path: ./skills_empleados/03_skill_taxonomy_normalization.py
+        - task_key: t04_confidence
+          depends_on: [{task_key: t03_taxonomy}]
+          environment_key: default
+          notebook_task:
+            notebook_path: ./skills_empleados/04_skill_validation_endorsement.py
+        - task_key: t05_profiles
+          depends_on: [{task_key: t04_confidence}]
+          environment_key: default
+          notebook_task:
+            notebook_path: ./skills_empleados/05_enriched_profile_people.py
+        - task_key: t06_matching
+          depends_on: [{task_key: t05_profiles}]
+          environment_key: default
+          notebook_task:
+            notebook_path: ./skills_empleados/06_vacancy_matching_recruiting.py
+
+    # Not a DAB resource for Genie spaces, so the space is created by a documented script (README step 4).
+
+  dashboards:
+    skills_dashboard:
+      display_name: "Skills Intelligence - Demo Completa"
+      file_path: ./skills_empleados/Skills Intelligence · Demo Completa.lvdash.json
+      warehouse_id: ${var.warehouse_id}
