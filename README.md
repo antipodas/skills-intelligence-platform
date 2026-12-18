@@ -52,6 +52,7 @@ docs/                                      Spanish deployment notes and lessons 
 databricks.yml                             Bundle: pipeline job and AI/BI dashboard
 scripts/create_genie_space.py              Creates the Genie space
 scripts/deploy_app.sh                      Deploys the app and grants its service principal access
+scripts/check_app.py                       Checks that the deployed app serves data
 ```
 
 Notebooks marked "design" are documentation and are not meant to be run.
@@ -150,7 +151,17 @@ The script prints the app URL at the end.
 
 ### 6. Verify the app
 
-Open the URL. The overview KPIs should show the numbers from step 2 (employees, skills, and so on). If they show "no data", check the app logs at `<app_url>/logz` for the SQL error.
+```bash
+python3 scripts/check_app.py --profile $PROFILE
+```
+
+The script calls the overview endpoint through the app URL, with your profile's credentials, and prints the KPIs. Measured on the default 80-CV run:
+
+```
+KPIs (overview): ['80', '79', '366', '38', '50.3', '1']
+```
+
+The values are employees, skills, and then the other overview KPIs. If they come back empty, the app's service principal is missing its grants: re-run `scripts/deploy_app.sh`, then check the app logs (`databricks apps logs skills-intelligence-platform --profile $PROFILE`).
 
 ---
 
