@@ -165,6 +165,17 @@ The values are employees, skills, and then the other overview KPIs. If they come
 
 ---
 
+## Troubleshooting
+
+| Symptom | Cause and fix |
+|---|---|
+| `CREATE CATALOG` or `bundle deploy` fails with "catalog not found" | Create `skills_demo` first (Prerequisites). |
+| Pipeline task 02 fails on `ai_parse_document` or `ai_extract` | The AI Functions are not available in your region or on your workspace. Run the pipeline on a region where they are. |
+| `Genie` creation returns an error about sample questions | The API rejects sample questions. Add them in the Genie UI. |
+| App shows "crashed at startup" with `HfFolder` or `unhashable type: 'dict'` | Gradio 4.x needs the pinned Starlette, FastAPI and huggingface_hub versions in `requirements.txt`. Use the repository version. |
+| App starts but every KPI is empty | The app service principal has no grants. Run `scripts/deploy_app.sh` again and check the logs (`databricks apps logs skills-intelligence-platform --profile <profile>`). |
+| App is slow on the first load | The SQL warehouse auto-stops after 10 minutes. The first query waits for it to start. The app caches results for 180 seconds (`CACHE_TTL` in `src/config.py`). |
+
 ## Run the app locally
 
 ```bash
