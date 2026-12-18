@@ -45,7 +45,7 @@
 
 # DBTITLE 1,Set Context
 # MAGIC %sql
-# MAGIC USE CATALOG demos;
+# MAGIC USE CATALOG skills_demo;
 # MAGIC USE SCHEMA skills_empleados;
 
 # COMMAND ----------
@@ -65,9 +65,9 @@
 # MAGIC -- ============================================================
 # MAGIC -- Truncamos y repoblamos (idempotente para la demo)
 # MAGIC
-# MAGIC TRUNCATE TABLE demos.skills_empleados.skill_taxonomy_silver;
+# MAGIC TRUNCATE TABLE skills_demo.skills_empleados.skill_taxonomy_silver;
 # MAGIC
-# MAGIC INSERT INTO demos.skills_empleados.skill_taxonomy_silver
+# MAGIC INSERT INTO skills_demo.skills_empleados.skill_taxonomy_silver
 # MAGIC (skill_canonical_id, skill_name_en, skill_name_es, skill_name_de, skill_name_fr,
 # MAGIC  category_l1, category_l2, category_l3, esco_uri, onet_code,
 # MAGIC  is_technical, is_emerging, skill_description, frequency_in_org, created_at, updated_at)
@@ -172,7 +172,7 @@
 # MAGIC ('SKILL-0107', 'Employer Branding', 'Marca Empleadora', 'Arbeitgebermarke', 'Marque Employeur', 'Domain', 'People & HR', 'Attraction', NULL, NULL, false, false, 'Building and promoting company reputation as employer', 0, current_timestamp(), current_timestamp());
 # MAGIC
 # MAGIC SELECT category_l1, category_l2, COUNT(*) AS num_skills
-# MAGIC FROM demos.skills_empleados.skill_taxonomy_silver
+# MAGIC FROM skills_demo.skills_empleados.skill_taxonomy_silver
 # MAGIC GROUP BY category_l1, category_l2
 # MAGIC ORDER BY category_l1, category_l2;
 
@@ -192,9 +192,9 @@
 # MAGIC -- POBLAR SKILL SYNONYMS: Variantes multiidioma
 # MAGIC -- ============================================================
 # MAGIC
-# MAGIC TRUNCATE TABLE demos.skills_empleados.skill_synonyms_silver;
+# MAGIC TRUNCATE TABLE skills_demo.skills_empleados.skill_synonyms_silver;
 # MAGIC
-# MAGIC INSERT INTO demos.skills_empleados.skill_synonyms_silver
+# MAGIC INSERT INTO skills_demo.skills_empleados.skill_synonyms_silver
 # MAGIC (synonym_id, skill_canonical_id, synonym_text, synonym_language, synonym_type, similarity_score, source, is_approved, created_at)
 # MAGIC SELECT uuid(), skill_canonical_id, synonym_text, synonym_language, synonym_type, similarity_score, source, is_approved, current_timestamp()
 # MAGIC FROM VALUES
@@ -291,7 +291,7 @@
 # MAGIC AS t(skill_canonical_id, synonym_text, synonym_language, synonym_type, similarity_score, source, is_approved);
 # MAGIC
 # MAGIC SELECT synonym_type, synonym_language, COUNT(*) AS cnt
-# MAGIC FROM demos.skills_empleados.skill_synonyms_silver
+# MAGIC FROM skills_demo.skills_empleados.skill_synonyms_silver
 # MAGIC GROUP BY synonym_type, synonym_language
 # MAGIC ORDER BY synonym_type, cnt DESC;
 
@@ -328,8 +328,8 @@
 # MAGIC   t.skill_name_en,
 # MAGIC   'exact_match' AS normalization_method,
 # MAGIC   1.0 AS normalization_score
-# MAGIC FROM demos.skills_empleados.cv_skills_exploded s
-# MAGIC INNER JOIN demos.skills_empleados.skill_taxonomy_silver t
+# MAGIC FROM skills_demo.skills_empleados.cv_skills_exploded s
+# MAGIC INNER JOIN skills_demo.skills_empleados.skill_taxonomy_silver t
 # MAGIC   ON LOWER(TRIM(s.skill_original_text)) = LOWER(t.skill_name_en)
 # MAGIC   OR LOWER(TRIM(s.skill_original_text)) = LOWER(t.skill_name_es)
 # MAGIC   OR LOWER(TRIM(s.skill_original_text)) = LOWER(t.skill_name_de)
@@ -358,10 +358,10 @@
 # MAGIC   t.skill_name_en,
 # MAGIC   'synonym_match' AS normalization_method,
 # MAGIC   syn.similarity_score AS normalization_score
-# MAGIC FROM demos.skills_empleados.cv_skills_exploded s
-# MAGIC INNER JOIN demos.skills_empleados.skill_synonyms_silver syn
+# MAGIC FROM skills_demo.skills_empleados.cv_skills_exploded s
+# MAGIC INNER JOIN skills_demo.skills_empleados.skill_synonyms_silver syn
 # MAGIC   ON LOWER(TRIM(s.skill_original_text)) = LOWER(TRIM(syn.synonym_text))
-# MAGIC INNER JOIN demos.skills_empleados.skill_taxonomy_silver t
+# MAGIC INNER JOIN skills_demo.skills_empleados.skill_taxonomy_silver t
 # MAGIC   ON syn.skill_canonical_id = t.skill_canonical_id
 # MAGIC WHERE s.is_normalized = FALSE
 # MAGIC   AND s.skill_extraction_id NOT IN (SELECT skill_extraction_id FROM v_exact_matches)
@@ -381,7 +381,7 @@
 # MAGIC
 # MAGIC CREATE OR REPLACE TEMPORARY VIEW v_unmatched AS
 # MAGIC SELECT DISTINCT skill_extraction_id, skill_original_text, source_language, cv_id
-# MAGIC FROM demos.skills_empleados.cv_skills_exploded
+# MAGIC FROM skills_demo.skills_empleados.cv_skills_exploded
 # MAGIC WHERE is_normalized = FALSE
 # MAGIC   AND skill_extraction_id NOT IN (SELECT skill_extraction_id FROM v_exact_matches)
 # MAGIC   AND skill_extraction_id NOT IN (SELECT skill_extraction_id FROM v_synonym_matches);
@@ -400,7 +400,7 @@
 # MAGIC     t.skill_name_en,
 # MAGIC     ai_similarity(u.skill_original_text, t.skill_name_en) AS sim_score
 # MAGIC   FROM v_unmatched u
-# MAGIC   CROSS JOIN demos.skills_empleados.skill_taxonomy_silver t
+# MAGIC   CROSS JOIN skills_demo.skills_empleados.skill_taxonomy_silver t
 # MAGIC ),
 # MAGIC ranked AS (
 # MAGIC   SELECT *,
@@ -457,7 +457,7 @@
 # MAGIC -- ============================================================
 # MAGIC -- Log completo de trazabilidad de normalización.
 # MAGIC
-# MAGIC CREATE OR REPLACE TABLE demos.skills_empleados.gold_skill_normalization AS
+# MAGIC CREATE OR REPLACE TABLE skills_demo.skills_empleados.gold_skill_normalization AS
 # MAGIC
 # MAGIC SELECT
 # MAGIC   uuid() AS normalization_id,
@@ -480,16 +480,16 @@
 # MAGIC   r.employee_id AS source_employee_id,
 # MAGIC   current_timestamp() AS normalized_at
 # MAGIC FROM v_all_matches m
-# MAGIC LEFT JOIN demos.skills_empleados.cv_skills_exploded e
+# MAGIC LEFT JOIN skills_demo.skills_empleados.cv_skills_exploded e
 # MAGIC   ON m.skill_extraction_id = e.skill_extraction_id
-# MAGIC LEFT JOIN demos.skills_empleados.cv_registry r
+# MAGIC LEFT JOIN skills_demo.skills_empleados.cv_registry r
 # MAGIC   ON e.cv_id = r.cv_id
-# MAGIC LEFT JOIN demos.skills_empleados.skill_synonyms_silver syn
+# MAGIC LEFT JOIN skills_demo.skills_empleados.skill_synonyms_silver syn
 # MAGIC   ON LOWER(TRIM(m.skill_original_text)) = LOWER(TRIM(syn.synonym_text))
 # MAGIC   AND syn.skill_canonical_id = m.skill_canonical_id;
 # MAGIC
 # MAGIC -- Skills que NO pudieron normalizarse (propuestas nuevas)
-# MAGIC INSERT INTO demos.skills_empleados.gold_skill_normalization
+# MAGIC INSERT INTO skills_demo.skills_empleados.gold_skill_normalization
 # MAGIC (normalization_id, original_text, original_language, translated_text,
 # MAGIC  skill_canonical_id, skill_name_en, normalization_method, similarity_score,
 # MAGIC  matched_synonym_id, is_new_skill, requires_review, source_cv_id, source_employee_id, normalized_at)
@@ -517,7 +517,7 @@
 # MAGIC   is_new_skill,
 # MAGIC   requires_review,
 # MAGIC   COUNT(*) AS cnt
-# MAGIC FROM demos.skills_empleados.gold_skill_normalization
+# MAGIC FROM skills_demo.skills_empleados.gold_skill_normalization
 # MAGIC GROUP BY normalization_method, is_new_skill, requires_review
 # MAGIC ORDER BY cnt DESC;
 
@@ -558,7 +558,7 @@
 # MAGIC   SELECT i.skill_text, i.lang, t.skill_canonical_id, t.skill_name_en,
 # MAGIC          'exact_match' AS method, 1.0 AS score
 # MAGIC   FROM test_inputs i
-# MAGIC   JOIN demos.skills_empleados.skill_taxonomy_silver t
+# MAGIC   JOIN skills_demo.skills_empleados.skill_taxonomy_silver t
 # MAGIC     ON LOWER(i.skill_text) = LOWER(t.skill_name_en)
 # MAGIC     OR LOWER(i.skill_text) = LOWER(t.skill_name_es)
 # MAGIC     OR LOWER(i.skill_text) = LOWER(t.skill_name_de)
@@ -570,9 +570,9 @@
 # MAGIC   SELECT i.skill_text, i.lang, syn.skill_canonical_id, t.skill_name_en,
 # MAGIC          'synonym_match' AS method, syn.similarity_score AS score
 # MAGIC   FROM test_inputs i
-# MAGIC   JOIN demos.skills_empleados.skill_synonyms_silver syn
+# MAGIC   JOIN skills_demo.skills_empleados.skill_synonyms_silver syn
 # MAGIC     ON LOWER(i.skill_text) = LOWER(syn.synonym_text)
-# MAGIC   JOIN demos.skills_empleados.skill_taxonomy_silver t
+# MAGIC   JOIN skills_demo.skills_empleados.skill_taxonomy_silver t
 # MAGIC     ON syn.skill_canonical_id = t.skill_canonical_id
 # MAGIC   WHERE i.skill_text NOT IN (SELECT skill_text FROM exact)
 # MAGIC )
@@ -592,11 +592,11 @@
 # MAGIC -- Detectar skills que aparecen juntas frecuentemente en los mismos CVs.
 # MAGIC -- Esto alimenta la lógica de "skills adyacentes" para recomendaciones.
 # MAGIC
-# MAGIC CREATE OR REPLACE VIEW demos.skills_empleados.v_skill_adjacency AS
+# MAGIC CREATE OR REPLACE VIEW skills_demo.skills_empleados.v_skill_adjacency AS
 # MAGIC
 # MAGIC WITH normalized_skills AS (
 # MAGIC   SELECT DISTINCT source_cv_id, skill_canonical_id, skill_name_en
-# MAGIC   FROM demos.skills_empleados.gold_skill_normalization
+# MAGIC   FROM skills_demo.skills_empleados.gold_skill_normalization
 # MAGIC   WHERE skill_canonical_id IS NOT NULL
 # MAGIC ),
 # MAGIC skill_counts AS (
@@ -640,7 +640,7 @@
 # MAGIC -- Combina nombres canónicos + sinónimos en un índice plano
 # MAGIC -- para autocomplete en la Databricks App y Genie.
 # MAGIC
-# MAGIC CREATE OR REPLACE VIEW demos.skills_empleados.v_skill_autocomplete AS
+# MAGIC CREATE OR REPLACE VIEW skills_demo.skills_empleados.v_skill_autocomplete AS
 # MAGIC
 # MAGIC SELECT
 # MAGIC   t.skill_canonical_id,
@@ -651,25 +651,25 @@
 # MAGIC   t.is_emerging,
 # MAGIC   t.frequency_in_org,
 # MAGIC   'en' AS language
-# MAGIC FROM demos.skills_empleados.skill_taxonomy_silver t
+# MAGIC FROM skills_demo.skills_empleados.skill_taxonomy_silver t
 # MAGIC
 # MAGIC UNION ALL
 # MAGIC
 # MAGIC -- Nombres en castellano
 # MAGIC SELECT t.skill_canonical_id, t.skill_name_es, 'translation', t.category_l1, t.category_l2, t.is_emerging, t.frequency_in_org, 'es'
-# MAGIC FROM demos.skills_empleados.skill_taxonomy_silver t WHERE t.skill_name_es IS NOT NULL
+# MAGIC FROM skills_demo.skills_empleados.skill_taxonomy_silver t WHERE t.skill_name_es IS NOT NULL
 # MAGIC
 # MAGIC UNION ALL
 # MAGIC
 # MAGIC -- Nombres en alemán
 # MAGIC SELECT t.skill_canonical_id, t.skill_name_de, 'translation', t.category_l1, t.category_l2, t.is_emerging, t.frequency_in_org, 'de'
-# MAGIC FROM demos.skills_empleados.skill_taxonomy_silver t WHERE t.skill_name_de IS NOT NULL
+# MAGIC FROM skills_demo.skills_empleados.skill_taxonomy_silver t WHERE t.skill_name_de IS NOT NULL
 # MAGIC
 # MAGIC UNION ALL
 # MAGIC
 # MAGIC -- Nombres en francés
 # MAGIC SELECT t.skill_canonical_id, t.skill_name_fr, 'translation', t.category_l1, t.category_l2, t.is_emerging, t.frequency_in_org, 'fr'
-# MAGIC FROM demos.skills_empleados.skill_taxonomy_silver t WHERE t.skill_name_fr IS NOT NULL
+# MAGIC FROM skills_demo.skills_empleados.skill_taxonomy_silver t WHERE t.skill_name_fr IS NOT NULL
 # MAGIC
 # MAGIC UNION ALL
 # MAGIC
@@ -683,8 +683,8 @@
 # MAGIC   t.is_emerging,
 # MAGIC   t.frequency_in_org,
 # MAGIC   syn.synonym_language AS language
-# MAGIC FROM demos.skills_empleados.skill_synonyms_silver syn
-# MAGIC JOIN demos.skills_empleados.skill_taxonomy_silver t ON syn.skill_canonical_id = t.skill_canonical_id
+# MAGIC FROM skills_demo.skills_empleados.skill_synonyms_silver syn
+# MAGIC JOIN skills_demo.skills_empleados.skill_taxonomy_silver t ON syn.skill_canonical_id = t.skill_canonical_id
 # MAGIC WHERE syn.is_approved = TRUE;
 
 # COMMAND ----------
@@ -696,10 +696,10 @@
 # MAGIC -- ============================================================
 # MAGIC -- Recalcular frequency_in_org basado en normalizaciones exitosas.
 # MAGIC
-# MAGIC MERGE INTO demos.skills_empleados.skill_taxonomy_silver AS target
+# MAGIC MERGE INTO skills_demo.skills_empleados.skill_taxonomy_silver AS target
 # MAGIC USING (
 # MAGIC   SELECT skill_canonical_id, COUNT(DISTINCT source_cv_id) AS freq
-# MAGIC   FROM demos.skills_empleados.gold_skill_normalization
+# MAGIC   FROM skills_demo.skills_empleados.gold_skill_normalization
 # MAGIC   WHERE skill_canonical_id IS NOT NULL
 # MAGIC   GROUP BY skill_canonical_id
 # MAGIC ) AS source
@@ -727,7 +727,7 @@
 # MAGIC -- Se ejecuta trimestralmente como parte del proceso de gobernanza.
 # MAGIC
 # MAGIC -- 1. Skills nuevas propuestas (alta frecuencia, no en catálogo)
-# MAGIC CREATE OR REPLACE VIEW demos.skills_empleados.v_quarterly_new_skill_proposals AS
+# MAGIC CREATE OR REPLACE VIEW skills_demo.skills_empleados.v_quarterly_new_skill_proposals AS
 # MAGIC SELECT
 # MAGIC   original_text,
 # MAGIC   original_language,
@@ -736,28 +736,28 @@
 # MAGIC   COLLECT_SET(original_language) AS languages_seen,
 # MAGIC   MIN(normalized_at) AS first_seen,
 # MAGIC   MAX(normalized_at) AS last_seen
-# MAGIC FROM demos.skills_empleados.gold_skill_normalization
+# MAGIC FROM skills_demo.skills_empleados.gold_skill_normalization
 # MAGIC WHERE is_new_skill = TRUE
 # MAGIC GROUP BY original_text, original_language
 # MAGIC HAVING COUNT(*) >= 2  -- Al menos 2 apariciones
 # MAGIC ORDER BY occurrence_count DESC;
 # MAGIC
 # MAGIC -- 2. Sinónimos detectados por IA (low confidence matches) para revisar
-# MAGIC CREATE OR REPLACE VIEW demos.skills_empleados.v_quarterly_synonym_review AS
+# MAGIC CREATE OR REPLACE VIEW skills_demo.skills_empleados.v_quarterly_synonym_review AS
 # MAGIC SELECT
 # MAGIC   original_text,
 # MAGIC   skill_name_en AS mapped_to,
 # MAGIC   normalization_method,
 # MAGIC   similarity_score,
 # MAGIC   COUNT(*) AS occurrences
-# MAGIC FROM demos.skills_empleados.gold_skill_normalization
+# MAGIC FROM skills_demo.skills_empleados.gold_skill_normalization
 # MAGIC WHERE requires_review = TRUE
 # MAGIC   AND skill_canonical_id IS NOT NULL
 # MAGIC GROUP BY original_text, skill_name_en, normalization_method, similarity_score
 # MAGIC ORDER BY occurrences DESC;
 # MAGIC
 # MAGIC -- 3. Skills emergentes: alta frecuencia reciente vs histórico
-# MAGIC CREATE OR REPLACE VIEW demos.skills_empleados.v_quarterly_emerging_trends AS
+# MAGIC CREATE OR REPLACE VIEW skills_demo.skills_empleados.v_quarterly_emerging_trends AS
 # MAGIC SELECT
 # MAGIC   t.skill_canonical_id,
 # MAGIC   t.skill_name_en,
@@ -771,8 +771,8 @@
 # MAGIC   ROUND(
 # MAGIC     SUM(CASE WHEN g.normalized_at >= DATEADD(DAY, -90, current_timestamp()) THEN 1 ELSE 0 END) * 1.0 / NULLIF(COUNT(*), 0), 2
 # MAGIC   ) AS recency_ratio
-# MAGIC FROM demos.skills_empleados.skill_taxonomy_silver t
-# MAGIC JOIN demos.skills_empleados.gold_skill_normalization g
+# MAGIC FROM skills_demo.skills_empleados.skill_taxonomy_silver t
+# MAGIC JOIN skills_demo.skills_empleados.gold_skill_normalization g
 # MAGIC   ON t.skill_canonical_id = g.skill_canonical_id
 # MAGIC GROUP BY t.skill_canonical_id, t.skill_name_en, t.category_l1, t.category_l2, t.frequency_in_org, t.is_emerging
 # MAGIC ORDER BY frequency_in_org DESC;
@@ -802,27 +802,27 @@ def quarterly_taxonomy_refresh():
     
     # 1. Identificar nuevas skills con alta frecuencia
     new_proposals = spark.sql("""
-        SELECT * FROM demos.skills_empleados.v_quarterly_new_skill_proposals
+        SELECT * FROM skills_demo.skills_empleados.v_quarterly_new_skill_proposals
         WHERE occurrence_count >= 3
     """)
     
     # 2. Auto-aprobar sinónimos con score >= 0.90
     auto_approve_count = spark.sql("""
-        SELECT COUNT(*) FROM demos.skills_empleados.v_quarterly_synonym_review
+        SELECT COUNT(*) FROM skills_demo.skills_empleados.v_quarterly_synonym_review
         WHERE similarity_score >= 0.90 AND occurrences >= 3
     """).collect()[0][0]
     
     # 3. Marcar emerging skills: >20% growth en 90 días
     emerging_update = spark.sql("""
         SELECT skill_canonical_id, recency_ratio
-        FROM demos.skills_empleados.v_quarterly_emerging_trends
+        FROM skills_demo.skills_empleados.v_quarterly_emerging_trends
         WHERE recency_ratio > 0.7  -- 70%+ de sus menciones son recientes
           AND NOT is_emerging
     """)
     
     # 4. Re-run normalización para skills con score < 0.75
     re_normalize_candidates = spark.sql("""
-        SELECT COUNT(*) FROM demos.skills_empleados.gold_skill_normalization
+        SELECT COUNT(*) FROM skills_demo.skills_empleados.gold_skill_normalization
         WHERE similarity_score < 0.75 AND normalization_method = 'embedding_similarity'
     """).collect()[0][0]
     
@@ -878,7 +878,7 @@ quarterly_taxonomy_refresh()
 # MAGIC # Autocomplete: buscar skills por prefix
 # MAGIC df = spark.sql("""
 # MAGIC   SELECT DISTINCT display_name, skill_canonical_id, category_l2, is_emerging
-# MAGIC   FROM demos.skills_empleados.v_skill_autocomplete
+# MAGIC   FROM skills_demo.skills_empleados.v_skill_autocomplete
 # MAGIC   WHERE LOWER(display_name) LIKE LOWER(CONCAT(:prefix, '%'))
 # MAGIC   ORDER BY frequency_in_org DESC
 # MAGIC   LIMIT 10

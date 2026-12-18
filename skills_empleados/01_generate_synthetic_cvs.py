@@ -4,14 +4,14 @@
 # MAGIC # 📄 Generación de CVs Sintéticos Multiidioma
 # MAGIC
 # MAGIC ## Objetivo
-# MAGIC Generar **500 CVs sintéticos en PDF** (125 EN, 125 ES, 125 DE, 125 FR) con perfiles realistas de una empresa tecnológica/telco europea.
+# MAGIC Generar **80 CVs sintéticos en PDF** por defecto (20 EN, 20 ES, 20 DE, 20 FR; widget `cvs_per_language`, 125 para 500 CVs) con perfiles realistas de una empresa tecnológica/telco europea.
 # MAGIC
 # MAGIC ## Características
 # MAGIC - **Perfiles variados**: desde junior IC1 hasta director D3
 # MAGIC - **Skills realistas**: alineadas con la taxonomía ESCO/O*NET
 # MAGIC - **Formatos PDF diversos**: moderno, dos columnas, europass-like, compacto, creativo
 # MAGIC - **Ruido controlado** (~15%): typos, formatos inconsistentes, skills ambiguas
-# MAGIC - **Destino**: `/Volumes/demos/skills_empleados/cvs_raw/{lang}/`
+# MAGIC - **Destino**: `/Volumes/skills_demo/skills_empleados/cvs_raw/{lang}/`
 # MAGIC
 # MAGIC ## Modelo de Datos Sintético
 # MAGIC
@@ -470,12 +470,14 @@ print("Generador de perfiles definido.")
 # GENERAR TODOS LOS PERFILES
 # ============================================================
 
-# Override: 500 CVs (125 por idioma x 4 idiomas)
-CONFIG["total_cvs"] = 500
-CONFIG["per_language"] = 125
+# Tamano del dataset: CVs por idioma (4 idiomas). Por defecto 20 -> 80 CVs (coste bajo).
+# Para la demo completa usa 125 (500 CVs) con el widget cvs_per_language.
+dbutils.widgets.text("cvs_per_language", "20")
+CONFIG["per_language"] = int(dbutils.widgets.get("cvs_per_language"))
+CONFIG["total_cvs"] = 4 * CONFIG["per_language"]
 
 def generate_all_profiles() -> List[SyntheticProfile]:
-    """Genera 500 perfiles distribuidos equitativamente por idioma (125 x 4)."""
+    """Genera perfiles distribuidos equitativamente por idioma (CONFIG["per_language"] x 4)."""
     profiles = []
     languages = ["en", "es", "de", "fr"]
     departments = list(ROLE_ARCHETYPES.keys())
@@ -960,14 +962,14 @@ import time
 from pathlib import Path
 
 # Ruta base del Volume
-VOLUME_BASE = "/Volumes/demos/skills_empleados/cvs_raw"
+VOLUME_BASE = "/Volumes/skills_demo/skills_empleados/cvs_raw"
 
 # Crear subdirectorios por idioma
 for lang in ["en", "es", "de", "fr"]:
     os.makedirs(f"{VOLUME_BASE}/{lang}", exist_ok=True)
 
 print(f"📂 Directorios creados en {VOLUME_BASE}/[en|es|de|fr]")
-print(f"🚀 Generando {len(all_profiles)} PDFs... (estimado: 1-2 min para 500)\n")
+print(f"🚀 Generando {len(all_profiles)} PDFs... (estimado: 1-2 min para 80)\n")
 
 start_time = time.time()
 generated_files = []
@@ -1000,7 +1002,7 @@ for i, profile in enumerate(all_profiles):
             "employee_name": profile.full_name
         })
         
-        if (i + 1) % 125 == 0:
+        if (i + 1) % 20 == 0:
             elapsed = time.time() - start_time
             rate = (i + 1) / elapsed
             remaining = (len(all_profiles) - i - 1) / rate
@@ -1082,7 +1084,7 @@ df_registry = df_registry \
     .withColumn("_ingested_at", F.to_timestamp("_ingested_at"))
 
 # Escribir en la tabla bronze
-df_registry.write.mode("overwrite").saveAsTable("demos.skills_empleados.cv_registry")
+df_registry.write.mode("overwrite").saveAsTable("skills_demo.skills_empleados.cv_registry")
 
 print(f"✅ cv_registry poblada con {df_registry.count()} registros")
 display(df_registry.groupBy("source_language", "upload_source").count().orderBy("source_language"))

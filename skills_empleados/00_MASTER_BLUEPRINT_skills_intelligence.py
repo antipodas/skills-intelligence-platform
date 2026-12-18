@@ -5,7 +5,7 @@
 # MAGIC
 # MAGIC ## Objetivo
 # MAGIC
-# MAGIC Este notebook consolida todo el diseño reusable y accionable de la demo end-to-end de **People + Recruiting centrada en skills** sobre el schema `demos.skills_empleados`.
+# MAGIC Este notebook consolida todo el diseño reusable y accionable de la demo end-to-end de **People + Recruiting centrada en skills** sobre el schema `skills_demo.skills_empleados`.
 # MAGIC
 # MAGIC Está organizado en el orden exacto pedido y sirve como índice maestro hacia los notebooks especializados ya diseñados.
 # MAGIC
@@ -104,7 +104,7 @@
 # MAGIC ## 2. Objetos de Unity Catalog
 # MAGIC
 # MAGIC ### Schema principal
-# MAGIC * `demos.skills_empleados`
+# MAGIC * `skills_demo.skills_empleados`
 # MAGIC
 # MAGIC ### Volumes
 # MAGIC * `cvs_raw`
@@ -215,8 +215,8 @@
 # MAGIC
 # MAGIC ### Artefactos
 # MAGIC
-# MAGIC * PDFs en `/Volumes/demos/skills_empleados/cvs_raw/{en|es|de|fr}/`
-# MAGIC * Ground truth en `/Volumes/demos/skills_empleados/cvs_raw/profiles_metadata.json`
+# MAGIC * PDFs en `/Volumes/skills_demo/skills_empleados/cvs_raw/{en|es|de|fr}/`
+# MAGIC * Ground truth en `/Volumes/skills_demo/skills_empleados/cvs_raw/profiles_metadata.json`
 # MAGIC
 # MAGIC ### Qué incluir en cada CV
 # MAGIC
@@ -233,7 +233,7 @@
 # MAGIC ### Qué hace reusable este set
 # MAGIC
 # MAGIC * Permite medir precisión de extracción
-# MAGIC * Sirve para demos repetibles
+# MAGIC * Sirve para skills_demo repetibles
 # MAGIC * Ayuda a construir dashboards consistentes
 # MAGIC * Se puede extender con nuevos roles fácilmente
 

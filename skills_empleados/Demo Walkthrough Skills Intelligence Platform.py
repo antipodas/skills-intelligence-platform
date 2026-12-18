@@ -436,7 +436,7 @@
 # MAGIC | **Charts** | Plotly (styled light, Viewo Telecom palette) | Bar, Sunburst, Radar, Heatmap |
 # MAGIC | **AI Copilot** | Genie Space API + LLM | SQL en lenguaje natural sobre tablas Gold |
 # MAGIC | **LLM** | databricks-meta-llama-3-3-70b-instruct | Narrativas, resúmenes y análisis |
-# MAGIC | **Data** | Unity Catalog, `demos.skills_empleados` | Bronze/Silver/Gold, 1.441 empleados |
+# MAGIC | **Data** | Unity Catalog, `skills_demo.skills_empleados` | Bronze/Silver/Gold, 1.441 empleados |
 # MAGIC | **SQL Warehouse** | Serverless (ID: <SQL_WAREHOUSE_ID>) | Consultas en tiempo real |
 # MAGIC
 # MAGIC ### Tabs de la App (7 secciones)
@@ -496,7 +496,7 @@
 # MAGIC LLM Endpoint:       databricks-meta-llama-3-3-70b-instruct
 # MAGIC Genie Space:        <GENIE_SPACE_ID>
 # MAGIC SQL Warehouse:      <SQL_WAREHOUSE_ID> (Serverless)
-# MAGIC Data Schema:        demos.skills_empleados (Bronze/Silver/Gold)
+# MAGIC Data Schema:        skills_demo.skills_empleados (Bronze/Silver/Gold)
 # MAGIC Dashboard:          Skills Intelligence · Demo Completa (Lakeview)
 # MAGIC ```
 # MAGIC
@@ -611,7 +611,7 @@
 # MAGIC
 # MAGIC | # | Notebook | Función |
 # MAGIC |---|----------|--------|
-# MAGIC | 00 | `00_setup_schema_ddl` | Creación del schema `demos.skills_empleados` + DDL completo |
+# MAGIC | 00 | `00_setup_schema_ddl` | Creación del schema `skills_demo.skills_empleados` + DDL completo |
 # MAGIC | 01 | `01_generate_synthetic_cvs` | Generación de 500 CVs sintéticos en 4 idiomas |
 # MAGIC | 02 | `02_document_processing` | Parsing PDFs con `ai_parse_document` + `ai_extract` |
 # MAGIC | 03 | `03_skill_taxonomy_normalization` | Taxonomía canónica + cascade de normalización |
@@ -636,7 +636,7 @@
 # MAGIC
 # MAGIC | Tipo | Nombre | Descripción |
 # MAGIC |------|--------|-------------|
-# MAGIC | Schema | `demos.skills_empleados` | Schema principal con todas las tablas |
+# MAGIC | Schema | `skills_demo.skills_empleados` | Schema principal con todas las tablas |
 # MAGIC | Gold tables | `gold_skill_confidence`, `gold_skill_gap`, `gold_internal_mobility`, `gold_recruiting_shortlist`, `gold_employee_profile` | Tablas consumidas por la app |
 # MAGIC | Genie Space | `<GENIE_SPACE_ID>` | Analytics conversacional |
 # MAGIC | Dashboard | Skills Intelligence · Demo Completa | Dashboard Lakeview unificado |

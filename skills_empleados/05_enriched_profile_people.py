@@ -41,7 +41,7 @@
 
 # DBTITLE 1,Set Context
 # MAGIC %sql
-# MAGIC USE CATALOG demos;
+# MAGIC USE CATALOG skills_demo;
 # MAGIC USE SCHEMA skills_empleados;
 
 # COMMAND ----------
@@ -60,9 +60,9 @@
 # MAGIC -- POBLAR ROLE_SKILL_REQUIREMENTS: Skills por rol
 # MAGIC -- ============================================================
 # MAGIC
-# MAGIC TRUNCATE TABLE demos.skills_empleados.role_skill_requirements_silver;
+# MAGIC TRUNCATE TABLE skills_demo.skills_empleados.role_skill_requirements_silver;
 # MAGIC
-# MAGIC INSERT INTO demos.skills_empleados.role_skill_requirements_silver
+# MAGIC INSERT INTO skills_demo.skills_empleados.role_skill_requirements_silver
 # MAGIC (requirement_id, role_id, role_title, department, job_level,
 # MAGIC  skill_canonical_id, requirement_type, minimum_level, weight, created_at)
 # MAGIC SELECT uuid(), role_id, role_title, department, job_level,
@@ -152,7 +152,7 @@
 # MAGIC   SUM(CASE WHEN requirement_type = 'must_have' THEN 1 ELSE 0 END) AS must_have_skills,
 # MAGIC   SUM(CASE WHEN requirement_type = 'nice_to_have' THEN 1 ELSE 0 END) AS nice_to_have_skills,
 # MAGIC   ROUND(SUM(weight), 2) AS total_weight
-# MAGIC FROM demos.skills_empleados.role_skill_requirements_silver
+# MAGIC FROM skills_demo.skills_empleados.role_skill_requirements_silver
 # MAGIC GROUP BY role_title, department
 # MAGIC ORDER BY role_title;
 
@@ -177,7 +177,7 @@
 # MAGIC -- NOTA: Como no tenemos role_id asignado por empleado directamente,
 # MAGIC -- aproximamos asignando el rol más probable por department de la demo.
 # MAGIC
-# MAGIC CREATE OR REPLACE TABLE demos.skills_empleados.gold_role_peer_baseline AS
+# MAGIC CREATE OR REPLACE TABLE skills_demo.skills_empleados.gold_role_peer_baseline AS
 # MAGIC
 # MAGIC WITH 
 # MAGIC -- Asignar rol a cada empleado basado en department (simplificación demo)
@@ -187,10 +187,10 @@
 # MAGIC     r.role_id,
 # MAGIC     r.role_title,
 # MAGIC     r.department
-# MAGIC   FROM demos.skills_empleados.gold_skill_confidence gc
+# MAGIC   FROM skills_demo.skills_empleados.gold_skill_confidence gc
 # MAGIC   CROSS JOIN (
 # MAGIC     SELECT DISTINCT role_id, role_title, department
-# MAGIC     FROM demos.skills_empleados.role_skill_requirements_silver
+# MAGIC     FROM skills_demo.skills_empleados.role_skill_requirements_silver
 # MAGIC   ) r
 # MAGIC   -- Asignación aleatoria determinista (para la demo: hash-based)
 # MAGIC   WHERE ABS(HASH(gc.employee_id, r.role_id)) % 7 = 0
@@ -207,9 +207,9 @@
 # MAGIC     gc.skill_name_en,
 # MAGIC     gc.confidence_score
 # MAGIC   FROM employee_roles er
-# MAGIC   JOIN demos.skills_empleados.gold_skill_confidence gc
+# MAGIC   JOIN skills_demo.skills_empleados.gold_skill_confidence gc
 # MAGIC     ON er.employee_id = gc.employee_id
-# MAGIC   JOIN demos.skills_empleados.role_skill_requirements_silver rsr
+# MAGIC   JOIN skills_demo.skills_empleados.role_skill_requirements_silver rsr
 # MAGIC     ON er.role_id = rsr.role_id AND gc.skill_canonical_id = rsr.skill_canonical_id
 # MAGIC )
 # MAGIC
@@ -234,7 +234,7 @@
 # MAGIC
 # MAGIC -- Preview
 # MAGIC SELECT role_title, skill_name_en, num_peers, peer_avg, peer_median, peer_p75
-# MAGIC FROM demos.skills_empleados.gold_role_peer_baseline
+# MAGIC FROM skills_demo.skills_empleados.gold_role_peer_baseline
 # MAGIC ORDER BY role_title, peer_avg DESC
 # MAGIC LIMIT 20;
 
@@ -263,7 +263,7 @@
 # MAGIC --   - skill requerida + confidence >= 75 => fortaleza
 # MAGIC --   - confidence > peer_p75 => superstar
 # MAGIC
-# MAGIC CREATE OR REPLACE TABLE demos.skills_empleados.gold_skill_gap AS
+# MAGIC CREATE OR REPLACE TABLE skills_demo.skills_empleados.gold_skill_gap AS
 # MAGIC
 # MAGIC WITH 
 # MAGIC -- Empleados con rol asignado (misma lógica que peer baseline)
@@ -273,10 +273,10 @@
 # MAGIC     r.role_id,
 # MAGIC     r.role_title,
 # MAGIC     r.department
-# MAGIC   FROM demos.skills_empleados.gold_skill_confidence gc
+# MAGIC   FROM skills_demo.skills_empleados.gold_skill_confidence gc
 # MAGIC   CROSS JOIN (
 # MAGIC     SELECT DISTINCT role_id, role_title, department
-# MAGIC     FROM demos.skills_empleados.role_skill_requirements_silver
+# MAGIC     FROM skills_demo.skills_empleados.role_skill_requirements_silver
 # MAGIC   ) r
 # MAGIC   WHERE ABS(HASH(gc.employee_id, r.role_id)) % 7 = 0
 # MAGIC ),
@@ -301,13 +301,13 @@
 # MAGIC     pb.peer_p75,
 # MAGIC     pb.peer_p25
 # MAGIC   FROM employee_roles er
-# MAGIC   JOIN demos.skills_empleados.role_skill_requirements_silver rsr
+# MAGIC   JOIN skills_demo.skills_empleados.role_skill_requirements_silver rsr
 # MAGIC     ON er.role_id = rsr.role_id
-# MAGIC   JOIN demos.skills_empleados.skill_taxonomy_silver t
+# MAGIC   JOIN skills_demo.skills_empleados.skill_taxonomy_silver t
 # MAGIC     ON rsr.skill_canonical_id = t.skill_canonical_id
-# MAGIC   LEFT JOIN demos.skills_empleados.gold_skill_confidence gc
+# MAGIC   LEFT JOIN skills_demo.skills_empleados.gold_skill_confidence gc
 # MAGIC     ON er.employee_id = gc.employee_id AND rsr.skill_canonical_id = gc.skill_canonical_id
-# MAGIC   LEFT JOIN demos.skills_empleados.gold_role_peer_baseline pb
+# MAGIC   LEFT JOIN skills_demo.skills_empleados.gold_role_peer_baseline pb
 # MAGIC     ON er.role_id = pb.role_id AND rsr.skill_canonical_id = pb.skill_canonical_id
 # MAGIC )
 # MAGIC
@@ -389,7 +389,7 @@
 # MAGIC SELECT gap_severity, COUNT(*) AS total,
 # MAGIC        ROUND(AVG(actual_confidence), 1) AS avg_confidence,
 # MAGIC        ROUND(AVG(gap_points), 1) AS avg_gap_points
-# MAGIC FROM demos.skills_empleados.gold_skill_gap
+# MAGIC FROM skills_demo.skills_empleados.gold_skill_gap
 # MAGIC GROUP BY gap_severity
 # MAGIC ORDER BY avg_gap_points ASC;
 
@@ -411,7 +411,7 @@
 # MAGIC -- Analiza la última actividad de cada empleado (endorsements,
 # MAGIC -- assessments, evidencia) y clasifica en tiers de frescura.
 # MAGIC
-# MAGIC CREATE OR REPLACE TABLE demos.skills_empleados.gold_profile_staleness AS
+# MAGIC CREATE OR REPLACE TABLE skills_demo.skills_empleados.gold_profile_staleness AS
 # MAGIC
 # MAGIC WITH last_activity AS (
 # MAGIC   SELECT
@@ -421,19 +421,19 @@
 # MAGIC   FROM (
 # MAGIC     -- Self assessments
 # MAGIC     SELECT employee_id, assessed_at AS activity_date, 'self_assessment' AS source
-# MAGIC     FROM demos.skills_empleados.skill_self_assessments WHERE is_current = TRUE
+# MAGIC     FROM skills_demo.skills_empleados.skill_self_assessments WHERE is_current = TRUE
 # MAGIC     UNION ALL
 # MAGIC     -- Endorsements recibidos
 # MAGIC     SELECT employee_id, endorsed_at, 'endorsement'
-# MAGIC     FROM demos.skills_empleados.skill_endorsements WHERE is_active = TRUE
+# MAGIC     FROM skills_demo.skills_empleados.skill_endorsements WHERE is_active = TRUE
 # MAGIC     UNION ALL
 # MAGIC     -- Evidencia detectada
 # MAGIC     SELECT employee_id, detected_at, 'evidence'
-# MAGIC     FROM demos.skills_empleados.skill_evidence
+# MAGIC     FROM skills_demo.skills_empleados.skill_evidence
 # MAGIC     UNION ALL
 # MAGIC     -- Certificaciones
 # MAGIC     SELECT employee_id, CAST(issue_date AS TIMESTAMP), 'certification'
-# MAGIC     FROM demos.skills_empleados.skill_certifications
+# MAGIC     FROM skills_demo.skills_empleados.skill_certifications
 # MAGIC   ) all_activity
 # MAGIC   GROUP BY employee_id
 # MAGIC ),
@@ -453,7 +453,7 @@
 # MAGIC     -- Profile confidence
 # MAGIC     ROUND(AVG(gc.confidence_score), 1) AS avg_confidence
 # MAGIC   FROM last_activity la
-# MAGIC   LEFT JOIN demos.skills_empleados.gold_skill_confidence gc
+# MAGIC   LEFT JOIN skills_demo.skills_empleados.gold_skill_confidence gc
 # MAGIC     ON la.employee_id = gc.employee_id
 # MAGIC   GROUP BY la.employee_id, la.last_activity_date, la.num_active_sources
 # MAGIC )
@@ -519,7 +519,7 @@
 # MAGIC   ROUND(AVG(days_since_last_update), 0) AS avg_days_stale,
 # MAGIC   ROUND(AVG(profile_completeness), 0) AS avg_completeness,
 # MAGIC   ROUND(AVG(avg_confidence), 1) AS avg_confidence
-# MAGIC FROM demos.skills_empleados.gold_profile_staleness
+# MAGIC FROM skills_demo.skills_empleados.gold_profile_staleness
 # MAGIC GROUP BY staleness_tier
 # MAGIC ORDER BY avg_days_stale;
 
@@ -541,7 +541,7 @@
 # MAGIC -- Usa ai_query para generar una narrativa estructurada por empleado.
 # MAGIC -- Template: Fortalezas | Gaps | Posición vs Peers | Recomendaciones
 # MAGIC
-# MAGIC CREATE OR REPLACE TABLE demos.skills_empleados.gold_employee_narrative AS
+# MAGIC CREATE OR REPLACE TABLE skills_demo.skills_empleados.gold_employee_narrative AS
 # MAGIC
 # MAGIC WITH employee_context AS (
 # MAGIC   SELECT
@@ -577,8 +577,8 @@
 # MAGIC     ps.days_since_last_update,
 # MAGIC     ps.profile_completeness
 # MAGIC     
-# MAGIC   FROM demos.skills_empleados.gold_skill_confidence gs
-# MAGIC   LEFT JOIN demos.skills_empleados.gold_profile_staleness ps
+# MAGIC   FROM skills_demo.skills_empleados.gold_skill_confidence gs
+# MAGIC   LEFT JOIN skills_demo.skills_empleados.gold_profile_staleness ps
 # MAGIC     ON gs.employee_id = ps.employee_id
 # MAGIC   GROUP BY gs.employee_id, ps.staleness_tier, ps.days_since_last_update, ps.profile_completeness
 # MAGIC )
@@ -630,7 +630,7 @@
 # MAGIC -- Preview
 # MAGIC SELECT employee_id, avg_confidence, staleness_tier, attention_level,
 # MAGIC        LEFT(narrative_summary_es, 200) AS narrative_preview
-# MAGIC FROM demos.skills_empleados.gold_employee_narrative
+# MAGIC FROM skills_demo.skills_empleados.gold_employee_narrative
 # MAGIC ORDER BY avg_confidence DESC
 # MAGIC LIMIT 5;
 
@@ -644,7 +644,7 @@
 # MAGIC -- Para entornos sin acceso a Foundation Models,
 # MAGIC -- usamos un template basado en reglas.
 # MAGIC
-# MAGIC CREATE OR REPLACE VIEW demos.skills_empleados.v_employee_narrative_template AS
+# MAGIC CREATE OR REPLACE VIEW skills_demo.skills_empleados.v_employee_narrative_template AS
 # MAGIC
 # MAGIC WITH ctx AS (
 # MAGIC   SELECT
@@ -657,8 +657,8 @@
 # MAGIC     ps.staleness_tier,
 # MAGIC     ps.days_since_last_update,
 # MAGIC     ps.profile_completeness
-# MAGIC   FROM demos.skills_empleados.gold_skill_confidence gs
-# MAGIC   LEFT JOIN demos.skills_empleados.gold_profile_staleness ps
+# MAGIC   FROM skills_demo.skills_empleados.gold_skill_confidence gs
+# MAGIC   LEFT JOIN skills_demo.skills_empleados.gold_profile_staleness ps
 # MAGIC     ON gs.employee_id = ps.employee_id
 # MAGIC   GROUP BY gs.employee_id, ps.staleness_tier, ps.days_since_last_update, ps.profile_completeness
 # MAGIC )
@@ -706,7 +706,7 @@
 # MAGIC -- Preview
 # MAGIC SELECT employee_id, avg_confidence, staleness_tier,
 # MAGIC        narrative_template_es
-# MAGIC FROM demos.skills_empleados.v_employee_narrative_template
+# MAGIC FROM skills_demo.skills_empleados.v_employee_narrative_template
 # MAGIC LIMIT 3;
 
 # COMMAND ----------
@@ -727,7 +727,7 @@
 # MAGIC -- Una fila por empleado con todos los indicadores clave
 # MAGIC -- para consumo directo en Dashboard y Genie.
 # MAGIC
-# MAGIC CREATE OR REPLACE TABLE demos.skills_empleados.gold_employee_profile AS
+# MAGIC CREATE OR REPLACE TABLE skills_demo.skills_empleados.gold_employee_profile AS
 # MAGIC
 # MAGIC WITH skill_summary AS (
 # MAGIC   SELECT
@@ -754,7 +754,7 @@
 # MAGIC     CONCAT_WS(', ', COLLECT_SET(category_l1)) AS skill_categories,
 # MAGIC     -- Certificaciones activas
 # MAGIC     MAX(active_certification) AS latest_certification
-# MAGIC   FROM demos.skills_empleados.gold_skill_confidence
+# MAGIC   FROM skills_demo.skills_empleados.gold_skill_confidence
 # MAGIC   GROUP BY employee_id
 # MAGIC ),
 # MAGIC
@@ -767,7 +767,7 @@
 # MAGIC     SUM(CASE WHEN gap_severity = 'growth_opportunity' THEN 1 ELSE 0 END) AS growth_opportunities,
 # MAGIC     SUM(CASE WHEN gap_severity IN ('strength', 'superstar') THEN 1 ELSE 0 END) AS strengths,
 # MAGIC     ROUND(AVG(priority_score), 2) AS avg_gap_priority
-# MAGIC   FROM demos.skills_empleados.gold_skill_gap
+# MAGIC   FROM skills_demo.skills_empleados.gold_skill_gap
 # MAGIC   GROUP BY employee_id, role_title
 # MAGIC )
 # MAGIC
@@ -836,13 +836,13 @@
 # MAGIC
 # MAGIC FROM skill_summary ss
 # MAGIC LEFT JOIN gap_summary gs ON ss.employee_id = gs.employee_id
-# MAGIC LEFT JOIN demos.skills_empleados.gold_profile_staleness ps ON ss.employee_id = ps.employee_id
-# MAGIC LEFT JOIN demos.skills_empleados.v_employee_narrative_template nar ON ss.employee_id = nar.employee_id;
+# MAGIC LEFT JOIN skills_demo.skills_empleados.gold_profile_staleness ps ON ss.employee_id = ps.employee_id
+# MAGIC LEFT JOIN skills_demo.skills_empleados.v_employee_narrative_template nar ON ss.employee_id = nar.employee_id;
 # MAGIC
 # MAGIC -- Resumen
 # MAGIC SELECT promotion_readiness, flight_risk_indicator, COUNT(*) AS employees,
 # MAGIC        ROUND(AVG(profile_confidence_score), 1) AS avg_profile_score
-# MAGIC FROM demos.skills_empleados.gold_employee_profile
+# MAGIC FROM skills_demo.skills_empleados.gold_employee_profile
 # MAGIC GROUP BY promotion_readiness, flight_risk_indicator
 # MAGIC ORDER BY avg_profile_score DESC;
 
@@ -864,7 +864,7 @@
 # MAGIC   gap_points,
 # MAGIC   peer_position,
 # MAGIC   recommended_action
-# MAGIC FROM demos.skills_empleados.gold_skill_gap
+# MAGIC FROM skills_demo.skills_empleados.gold_skill_gap
 # MAGIC WHERE role_title = 'Data Engineer'
 # MAGIC   AND gap_severity IN ('critical_gap', 'moderate_gap')
 # MAGIC ORDER BY priority_score DESC
@@ -887,7 +887,7 @@
 # MAGIC   critical_gaps,
 # MAGIC   staleness_tier,
 # MAGIC   flight_risk_indicator
-# MAGIC FROM demos.skills_empleados.gold_employee_profile
+# MAGIC FROM skills_demo.skills_empleados.gold_employee_profile
 # MAGIC WHERE promotion_readiness IN ('Ready Now', 'Ready in 6-12 months')
 # MAGIC ORDER BY profile_confidence_score DESC
 # MAGIC LIMIT 10;
@@ -931,11 +931,11 @@
 # MAGIC
 # MAGIC ```
 # MAGIC Tablas principales:
-# MAGIC - demos.skills_empleados.gold_employee_profile    -- Perfil 360 por empleado
-# MAGIC - demos.skills_empleados.gold_skill_gap           -- Gap analysis detallado
-# MAGIC - demos.skills_empleados.gold_role_peer_baseline  -- Benchmark por rol
-# MAGIC - demos.skills_empleados.gold_profile_staleness   -- Frescura de perfiles
-# MAGIC - demos.skills_empleados.gold_employee_narrative  -- Resumen IA
+# MAGIC - skills_demo.skills_empleados.gold_employee_profile    -- Perfil 360 por empleado
+# MAGIC - skills_demo.skills_empleados.gold_skill_gap           -- Gap analysis detallado
+# MAGIC - skills_demo.skills_empleados.gold_role_peer_baseline  -- Benchmark por rol
+# MAGIC - skills_demo.skills_empleados.gold_profile_staleness   -- Frescura de perfiles
+# MAGIC - skills_demo.skills_empleados.gold_employee_narrative  -- Resumen IA
 # MAGIC
 # MAGIC Glosario:
 # MAGIC - gap_severity: critical_gap > moderate_gap > growth_opportunity > on_track > strength > superstar

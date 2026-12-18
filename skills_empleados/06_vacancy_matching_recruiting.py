@@ -70,7 +70,7 @@
 
 # DBTITLE 1,Set Context
 # MAGIC %sql
-# MAGIC USE CATALOG demos;
+# MAGIC USE CATALOG skills_demo;
 # MAGIC USE SCHEMA skills_empleados;
 
 # COMMAND ----------
@@ -89,7 +89,7 @@
 # MAGIC -- TABLA: employee_preferences
 # MAGIC -- Preferencias de movilidad, modalidad y aspiraciones
 # MAGIC -- ============================================================
-# MAGIC CREATE TABLE IF NOT EXISTS demos.skills_empleados.employee_preferences (
+# MAGIC CREATE TABLE IF NOT EXISTS skills_demo.skills_empleados.employee_preferences (
 # MAGIC   preference_id         STRING    COMMENT 'PK - UUID',
 # MAGIC   employee_id           STRING    COMMENT 'FK a gold_employee_profile',
 # MAGIC   -- Movilidad geografica
@@ -130,7 +130,7 @@ random.seed(99)
 
 # Obtener empleados
 employee_ids = [row.employee_id for row in spark.sql("""
-    SELECT DISTINCT employee_id FROM demos.skills_empleados.cv_registry
+    SELECT DISTINCT employee_id FROM skills_demo.skills_empleados.cv_registry
 """).collect()]
 
 cities_by_country = {
@@ -190,7 +190,7 @@ for emp_id in employee_ids:
     ))
 
 pref_df = spark.createDataFrame(preferences)
-pref_df.write.mode("overwrite").option("overwriteSchema", "true").saveAsTable("demos.skills_empleados.employee_preferences")
+pref_df.write.mode("overwrite").option("overwriteSchema", "true").saveAsTable("skills_demo.skills_empleados.employee_preferences")
 print(f"Employee preferences: {pref_df.count()}")
 print(f"  Willing to relocate: {sum(1 for p in preferences if p.willing_to_relocate)}")
 print(f"  Open to internal move: {sum(1 for p in preferences if p.open_to_internal_move)}")
@@ -323,7 +323,7 @@ for tmpl in vacancy_templates:
     ))
 
 vac_df = spark.createDataFrame(vacancies)
-vac_df.write.mode("overwrite").option("overwriteSchema", "true").saveAsTable("demos.skills_empleados.vacancies_silver")
+vac_df.write.mode("overwrite").option("overwriteSchema", "true").saveAsTable("skills_demo.skills_empleados.vacancies_silver")
 print(f"Vacancies created: {vac_df.count()}")
 display(vac_df.select('vacancy_id', 'vacancy_title', 'department', 'location', 'work_mode', 'priority'))
 
@@ -344,7 +344,7 @@ display(vac_df.select('vacancy_id', 'vacancy_title', 'department', 'location', '
 # MAGIC -- ============================================================
 # MAGIC -- Motor de scoring multi-dimensional con explicabilidad.
 # MAGIC
-# MAGIC CREATE OR REPLACE TABLE demos.skills_empleados.gold_internal_mobility_match AS
+# MAGIC CREATE OR REPLACE TABLE skills_demo.skills_empleados.gold_internal_mobility_match AS
 # MAGIC
 # MAGIC WITH 
 # MAGIC -- Explotar skills requeridas y deseadas de cada vacante
@@ -362,7 +362,7 @@ display(vac_df.select('vacancy_id', 'vacancy_title', 'department', 'location', '
 # MAGIC     v.priority,
 # MAGIC     EXPLODE(FROM_JSON(v.skills_required, 'ARRAY<STRING>')) AS skill_id,
 # MAGIC     'required' AS skill_importance
-# MAGIC   FROM demos.skills_empleados.vacancies_silver v
+# MAGIC   FROM skills_demo.skills_empleados.vacancies_silver v
 # MAGIC   WHERE v.status = 'open'
 # MAGIC   
 # MAGIC   UNION ALL
@@ -380,7 +380,7 @@ display(vac_df.select('vacancy_id', 'vacancy_title', 'department', 'location', '
 # MAGIC     v.priority,
 # MAGIC     EXPLODE(FROM_JSON(v.skills_desired, 'ARRAY<STRING>')) AS skill_id,
 # MAGIC     'desired' AS skill_importance
-# MAGIC   FROM demos.skills_empleados.vacancies_silver v
+# MAGIC   FROM skills_demo.skills_empleados.vacancies_silver v
 # MAGIC   WHERE v.status = 'open'
 # MAGIC ),
 # MAGIC
@@ -415,9 +415,9 @@ display(vac_df.select('vacancy_id', 'vacancy_title', 'department', 'location', '
 # MAGIC         THEN t.skill_name_en END
 # MAGIC     )) AS skills_gap_list
 # MAGIC   FROM vacancy_skills vs
-# MAGIC   LEFT JOIN demos.skills_empleados.gold_skill_confidence gc
+# MAGIC   LEFT JOIN skills_demo.skills_empleados.gold_skill_confidence gc
 # MAGIC     ON vs.skill_id = gc.skill_canonical_id
-# MAGIC   LEFT JOIN demos.skills_empleados.skill_taxonomy_silver t
+# MAGIC   LEFT JOIN skills_demo.skills_empleados.skill_taxonomy_silver t
 # MAGIC     ON vs.skill_id = t.skill_canonical_id
 # MAGIC   GROUP BY vs.vacancy_id, gc.employee_id
 # MAGIC ),
@@ -431,9 +431,9 @@ display(vac_df.select('vacancy_id', 'vacancy_title', 'department', 'location', '
 # MAGIC     COUNT(DISTINCT gc.skill_canonical_id) AS adjacent_skills_count,
 # MAGIC     AVG(gc.confidence_score) AS avg_adjacent_confidence
 # MAGIC   FROM vacancy_skills vs
-# MAGIC   JOIN demos.skills_empleados.skill_taxonomy_silver t_req
+# MAGIC   JOIN skills_demo.skills_empleados.skill_taxonomy_silver t_req
 # MAGIC     ON vs.skill_id = t_req.skill_canonical_id
-# MAGIC   JOIN demos.skills_empleados.gold_skill_confidence gc
+# MAGIC   JOIN skills_demo.skills_empleados.gold_skill_confidence gc
 # MAGIC     ON gc.category_l2 = t_req.category_l2
 # MAGIC     AND gc.skill_canonical_id != vs.skill_id
 # MAGIC     AND gc.confidence_score >= 60
@@ -453,10 +453,10 @@ display(vac_df.select('vacancy_id', 'vacancy_title', 'department', 'location', '
 # MAGIC     -- Skills con recency alta = aprendizaje continuo
 # MAGIC     LEAST(40, SUM(CASE WHEN gc.recency_score >= 80 THEN 1 ELSE 0 END) * 8)
 # MAGIC     AS learning_potential_score
-# MAGIC   FROM demos.skills_empleados.gold_skill_confidence gc
+# MAGIC   FROM skills_demo.skills_empleados.gold_skill_confidence gc
 # MAGIC   LEFT JOIN (
 # MAGIC     SELECT employee_id, COUNT(*) AS recent_certs
-# MAGIC     FROM demos.skills_empleados.skill_certifications
+# MAGIC     FROM skills_demo.skills_empleados.skill_certifications
 # MAGIC     WHERE issue_date >= DATEADD(YEAR, -1, current_date())
 # MAGIC     GROUP BY employee_id
 # MAGIC   ) cert ON gc.employee_id = cert.employee_id
@@ -467,7 +467,7 @@ display(vac_df.select('vacancy_id', 'vacancy_title', 'department', 'location', '
 # MAGIC profile_conf AS (
 # MAGIC   SELECT employee_id,
 # MAGIC     ROUND(AVG(confidence_score), 1) AS profile_confidence_score
-# MAGIC   FROM demos.skills_empleados.gold_skill_confidence
+# MAGIC   FROM skills_demo.skills_empleados.gold_skill_confidence
 # MAGIC   GROUP BY employee_id
 # MAGIC ),
 # MAGIC
@@ -492,8 +492,8 @@ display(vac_df.select('vacancy_id', 'vacancy_title', 'department', 'location', '
 # MAGIC       -- No dispuesto, diferente pais
 # MAGIC       ELSE 10
 # MAGIC     END AS geo_mobility_score
-# MAGIC   FROM demos.skills_empleados.employee_preferences p
-# MAGIC   CROSS JOIN demos.skills_empleados.vacancies_silver v
+# MAGIC   FROM skills_demo.skills_empleados.employee_preferences p
+# MAGIC   CROSS JOIN skills_demo.skills_empleados.vacancies_silver v
 # MAGIC   WHERE v.status = 'open'
 # MAGIC ),
 # MAGIC
@@ -515,8 +515,8 @@ display(vac_df.select('vacancy_id', 'vacancy_title', 'department', 'location', '
 # MAGIC       WHEN p.preferred_work_mode = 'onsite' AND v.work_mode = 'remote' THEN 30
 # MAGIC       ELSE 50
 # MAGIC     END AS work_mode_match_score
-# MAGIC   FROM demos.skills_empleados.employee_preferences p
-# MAGIC   CROSS JOIN demos.skills_empleados.vacancies_silver v
+# MAGIC   FROM skills_demo.skills_empleados.employee_preferences p
+# MAGIC   CROSS JOIN skills_demo.skills_empleados.vacancies_silver v
 # MAGIC   WHERE v.status = 'open'
 # MAGIC ),
 # MAGIC
@@ -538,8 +538,8 @@ display(vac_df.select('vacancy_id', 'vacancy_title', 'department', 'location', '
 # MAGIC       -- No busca activamente
 # MAGIC       ELSE 25
 # MAGIC     END AS aspiration_alignment_score
-# MAGIC   FROM demos.skills_empleados.employee_preferences p
-# MAGIC   CROSS JOIN demos.skills_empleados.vacancies_silver v
+# MAGIC   FROM skills_demo.skills_empleados.employee_preferences p
+# MAGIC   CROSS JOIN skills_demo.skills_empleados.vacancies_silver v
 # MAGIC   WHERE v.status = 'open'
 # MAGIC )
 # MAGIC
@@ -671,7 +671,7 @@ display(vac_df.select('vacancy_id', 'vacancy_title', 'department', 'location', '
 # MAGIC   ROUND(AVG(overall_fit_score), 1) AS avg_score,
 # MAGIC   ROUND(AVG(exact_skill_match_score), 1) AS avg_skill_match,
 # MAGIC   ROUND(AVG(aspiration_alignment_score), 1) AS avg_aspiration
-# MAGIC FROM demos.skills_empleados.gold_internal_mobility_match
+# MAGIC FROM skills_demo.skills_empleados.gold_internal_mobility_match
 # MAGIC GROUP BY match_tier
 # MAGIC ORDER BY avg_score DESC;
 
@@ -692,7 +692,7 @@ display(vac_df.select('vacancy_id', 'vacancy_title', 'department', 'location', '
 # MAGIC -- ============================================================
 # MAGIC -- Filtra rank <= max_candidates_shortlist y genera explicacion.
 # MAGIC
-# MAGIC CREATE OR REPLACE TABLE demos.skills_empleados.gold_recruiting_shortlist AS
+# MAGIC CREATE OR REPLACE TABLE skills_demo.skills_empleados.gold_recruiting_shortlist AS
 # MAGIC
 # MAGIC WITH ranked AS (
 # MAGIC   SELECT
@@ -705,9 +705,9 @@ display(vac_df.select('vacancy_id', 'vacancy_title', 'department', 'location', '
 # MAGIC     p.preferred_work_mode AS candidate_work_mode,
 # MAGIC     p.career_direction,
 # MAGIC     p.open_to_internal_move
-# MAGIC   FROM demos.skills_empleados.gold_internal_mobility_match m
-# MAGIC   JOIN demos.skills_empleados.vacancies_silver v ON m.vacancy_id = v.vacancy_id
-# MAGIC   LEFT JOIN demos.skills_empleados.employee_preferences p ON m.employee_id = p.employee_id
+# MAGIC   FROM skills_demo.skills_empleados.gold_internal_mobility_match m
+# MAGIC   JOIN skills_demo.skills_empleados.vacancies_silver v ON m.vacancy_id = v.vacancy_id
+# MAGIC   LEFT JOIN skills_demo.skills_empleados.employee_preferences p ON m.employee_id = p.employee_id
 # MAGIC   WHERE m.match_tier IN ('Top Match', 'Strong Fit', 'Potential Fit')
 # MAGIC     AND m.rank_position <= v.max_candidates_shortlist
 # MAGIC )
@@ -810,7 +810,7 @@ display(vac_df.select('vacancy_id', 'vacancy_title', 'department', 'location', '
 # MAGIC SELECT vacancy_title, employee_id, rank_position, overall_fit_score, match_tier,
 # MAGIC        LEFT(ai_explanation, 150) AS explanation_preview,
 # MAGIC        recruiter_action
-# MAGIC FROM demos.skills_empleados.gold_recruiting_shortlist
+# MAGIC FROM skills_demo.skills_empleados.gold_recruiting_shortlist
 # MAGIC WHERE rank_position <= 3
 # MAGIC ORDER BY vacancy_title, rank_position;
 
@@ -834,7 +834,7 @@ display(vac_df.select('vacancy_id', 'vacancy_title', 'department', 'location', '
 # MAGIC   geo_mobility_score AS geo,
 # MAGIC   aspiration_alignment_score AS aspir,
 # MAGIC   recruiter_action
-# MAGIC FROM demos.skills_empleados.gold_recruiting_shortlist
+# MAGIC FROM skills_demo.skills_empleados.gold_recruiting_shortlist
 # MAGIC WHERE vacancy_title = 'ML Engineer - GenAI'
 # MAGIC ORDER BY rank_position
 # MAGIC LIMIT 8;
@@ -853,7 +853,7 @@ display(vac_df.select('vacancy_id', 'vacancy_title', 'department', 'location', '
 # MAGIC   rank_position,
 # MAGIC   overall_fit_score,
 # MAGIC   ai_explanation
-# MAGIC FROM demos.skills_empleados.gold_recruiting_shortlist
+# MAGIC FROM skills_demo.skills_empleados.gold_recruiting_shortlist
 # MAGIC WHERE vacancy_title = 'Senior Data Engineer'
 # MAGIC   AND rank_position <= 3
 # MAGIC ORDER BY rank_position;
@@ -867,7 +867,7 @@ display(vac_df.select('vacancy_id', 'vacancy_title', 'department', 'location', '
 # MAGIC -- ============================================================
 # MAGIC -- Para cada vacante: cuantos candidatos hay en cada tier
 # MAGIC
-# MAGIC CREATE OR REPLACE VIEW demos.skills_empleados.v_recruiting_pipeline AS
+# MAGIC CREATE OR REPLACE VIEW skills_demo.skills_empleados.v_recruiting_pipeline AS
 # MAGIC
 # MAGIC SELECT
 # MAGIC   s.vacancy_id,
@@ -895,12 +895,12 @@ display(vac_df.select('vacancy_id', 'vacancy_title', 'department', 'location', '
 # MAGIC     WHEN s.days_to_fill_target <= 30 THEN 'URGENTE: pocos candidatos, publicar externamente ya'
 # MAGIC     ELSE 'Ampliar criterios o lanzar busqueda externa'
 # MAGIC   END AS pipeline_recommendation
-# MAGIC FROM demos.skills_empleados.gold_recruiting_shortlist s
+# MAGIC FROM skills_demo.skills_empleados.gold_recruiting_shortlist s
 # MAGIC GROUP BY s.vacancy_id, s.vacancy_title, s.vacancy_department, 
 # MAGIC          s.vacancy_priority, s.days_to_fill_target;
 # MAGIC
 # MAGIC -- Preview
-# MAGIC SELECT * FROM demos.skills_empleados.v_recruiting_pipeline
+# MAGIC SELECT * FROM skills_demo.skills_empleados.v_recruiting_pipeline
 # MAGIC ORDER BY 
 # MAGIC   CASE pipeline_health WHEN 'Critical' THEN 1 WHEN 'At Risk' THEN 2 WHEN 'Moderate' THEN 3 ELSE 4 END;
 
@@ -913,7 +913,7 @@ display(vac_df.select('vacancy_id', 'vacancy_title', 'department', 'location', '
 # MAGIC -- ============================================================
 # MAGIC -- Que skills tienen mas demanda vs oferta interna
 # MAGIC
-# MAGIC CREATE OR REPLACE VIEW demos.skills_empleados.v_skill_demand_supply AS
+# MAGIC CREATE OR REPLACE VIEW skills_demo.skills_empleados.v_skill_demand_supply AS
 # MAGIC
 # MAGIC WITH demand AS (
 # MAGIC   SELECT
@@ -924,12 +924,12 @@ display(vac_df.select('vacancy_id', 'vacancy_title', 'department', 'location', '
 # MAGIC     SELECT vacancy_id, 
 # MAGIC            EXPLODE(FROM_JSON(skills_required, 'ARRAY<STRING>')) AS skill_id,
 # MAGIC            'required' AS skill_importance
-# MAGIC     FROM demos.skills_empleados.vacancies_silver WHERE status = 'open'
+# MAGIC     FROM skills_demo.skills_empleados.vacancies_silver WHERE status = 'open'
 # MAGIC     UNION ALL
 # MAGIC     SELECT vacancy_id,
 # MAGIC            EXPLODE(FROM_JSON(skills_desired, 'ARRAY<STRING>')) AS skill_id,
 # MAGIC            'desired' AS skill_importance  
-# MAGIC     FROM demos.skills_empleados.vacancies_silver WHERE status = 'open'
+# MAGIC     FROM skills_demo.skills_empleados.vacancies_silver WHERE status = 'open'
 # MAGIC   )
 # MAGIC   GROUP BY skill_id
 # MAGIC ),
@@ -940,7 +940,7 @@ display(vac_df.select('vacancy_id', 'vacancy_title', 'department', 'location', '
 # MAGIC     COUNT(DISTINCT employee_id) AS employees_with_skill,
 # MAGIC     COUNT(DISTINCT CASE WHEN confidence_score >= 60 THEN employee_id END) AS employees_confident,
 # MAGIC     COUNT(DISTINCT CASE WHEN confidence_score >= 80 THEN employee_id END) AS employees_expert
-# MAGIC   FROM demos.skills_empleados.gold_skill_confidence
+# MAGIC   FROM skills_demo.skills_empleados.gold_skill_confidence
 # MAGIC   GROUP BY skill_canonical_id
 # MAGIC )
 # MAGIC
@@ -960,14 +960,14 @@ display(vac_df.select('vacancy_id', 'vacancy_title', 'department', 'location', '
 # MAGIC     WHEN COALESCE(d.vacancies_requiring, 0) > 0 THEN 'Balanced'
 # MAGIC     ELSE 'No Demand'
 # MAGIC   END AS supply_demand_status
-# MAGIC FROM demos.skills_empleados.skill_taxonomy_silver t
+# MAGIC FROM skills_demo.skills_empleados.skill_taxonomy_silver t
 # MAGIC LEFT JOIN demand d ON t.skill_canonical_id = d.skill_canonical_id
 # MAGIC LEFT JOIN supply s ON t.skill_canonical_id = s.skill_canonical_id
 # MAGIC WHERE COALESCE(d.vacancies_requiring, 0) > 0 OR COALESCE(s.employees_confident, 0) > 0
 # MAGIC ORDER BY demand_vacancies DESC, supply_confident ASC;
 # MAGIC
 # MAGIC -- Preview: Skills con mayor escasez
-# MAGIC SELECT * FROM demos.skills_empleados.v_skill_demand_supply
+# MAGIC SELECT * FROM skills_demo.skills_empleados.v_skill_demand_supply
 # MAGIC WHERE supply_demand_status IN ('Critical Shortage', 'Shortage')
 # MAGIC ORDER BY demand_vacancies DESC;
 
@@ -1009,11 +1009,11 @@ display(vac_df.select('vacancy_id', 'vacancy_title', 'department', 'location', '
 # MAGIC
 # MAGIC ```
 # MAGIC Tablas principales:
-# MAGIC - demos.skills_empleados.gold_recruiting_shortlist  -- Shortlist con narrativa
-# MAGIC - demos.skills_empleados.gold_internal_mobility_match  -- All matches scored
-# MAGIC - demos.skills_empleados.v_recruiting_pipeline  -- Estado por vacante
-# MAGIC - demos.skills_empleados.v_skill_demand_supply  -- Escasez de skills
-# MAGIC - demos.skills_empleados.vacancies_silver  -- Vacantes abiertas
+# MAGIC - skills_demo.skills_empleados.gold_recruiting_shortlist  -- Shortlist con narrativa
+# MAGIC - skills_demo.skills_empleados.gold_internal_mobility_match  -- All matches scored
+# MAGIC - skills_demo.skills_empleados.v_recruiting_pipeline  -- Estado por vacante
+# MAGIC - skills_demo.skills_empleados.v_skill_demand_supply  -- Escasez de skills
+# MAGIC - skills_demo.skills_empleados.vacancies_silver  -- Vacantes abiertas
 # MAGIC
 # MAGIC Glosario:
 # MAGIC - overall_fit_score: 0-100, score compuesto de matching

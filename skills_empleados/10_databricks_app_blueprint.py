@@ -27,7 +27,7 @@
 # MAGIC ├─────────────────────────────────────────────────────────────────────────┤
 # MAGIC │                        DATA LAYER (Unity Catalog)                          │
 # MAGIC │                                                                           │
-# MAGIC │  demos.skills_empleados.*                                                 │
+# MAGIC │  skills_demo.skills_empleados.*                                                 │
 # MAGIC │  ┌────────────┐ ┌────────────┐ ┌────────────┐ ┌────────────┐ ┌───────────┐ │
 # MAGIC │  │  Gold       │ │  Silver     │ │  Bronze     │ │  Views      │ │  Volumes  │ │
 # MAGIC │  │  Tables     │ │  Tables     │ │  Tables     │ │  (derived)  │ │  (PDFs)   │ │
@@ -460,13 +460,13 @@
 # MAGIC     
 # MAGIC     def get_employee_profile(self, employee_id: str) -> dict:
 # MAGIC         return self.execute("""
-# MAGIC             SELECT * FROM demos.skills_empleados.gold_employee_profile
+# MAGIC             SELECT * FROM skills_demo.skills_empleados.gold_employee_profile
 # MAGIC             WHERE employee_id = :employee_id
 # MAGIC         """, {"employee_id": employee_id})
 # MAGIC     
 # MAGIC     def get_shortlist(self, vacancy_id: str) -> list:
 # MAGIC         return self.execute("""
-# MAGIC             SELECT * FROM demos.skills_empleados.gold_recruiting_shortlist
+# MAGIC             SELECT * FROM skills_demo.skills_empleados.gold_recruiting_shortlist
 # MAGIC             WHERE vacancy_id = :vacancy_id
 # MAGIC             ORDER BY rank_position
 # MAGIC         """, {"vacancy_id": vacancy_id})
@@ -476,8 +476,8 @@
 # MAGIC             SELECT t.*, 
 # MAGIC               COLLECT_LIST(s.synonym_text) AS synonyms,
 # MAGIC               t.frequency_in_org
-# MAGIC             FROM demos.skills_empleados.skill_taxonomy_silver t
-# MAGIC             LEFT JOIN demos.skills_empleados.skill_synonyms_silver s
+# MAGIC             FROM skills_demo.skills_empleados.skill_taxonomy_silver t
+# MAGIC             LEFT JOIN skills_demo.skills_empleados.skill_synonyms_silver s
 # MAGIC               ON t.skill_canonical_id = s.skill_canonical_id
 # MAGIC             WHERE t.skill_canonical_id = :skill_id
 # MAGIC             GROUP BY ALL

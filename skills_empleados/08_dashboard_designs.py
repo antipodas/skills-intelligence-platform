@@ -28,7 +28,7 @@
 
 # DBTITLE 1,Set Context
 # MAGIC %sql
-# MAGIC USE CATALOG demos;
+# MAGIC USE CATALOG skills_demo;
 # MAGIC USE SCHEMA skills_empleados;
 
 # COMMAND ----------
@@ -55,10 +55,10 @@
 # MAGIC -- ============================================================
 # MAGIC
 # MAGIC SELECT
-# MAGIC   (SELECT COUNT(DISTINCT employee_id) FROM demos.skills_empleados.gold_skill_confidence) AS empleados_perfilados,
-# MAGIC   (SELECT COUNT(*) FROM demos.skills_empleados.skill_taxonomy_silver) AS skills_en_catalogo,
-# MAGIC   (SELECT COUNT(*) FROM demos.skills_empleados.gold_skill_confidence) AS asignaciones_skill_empleado,
-# MAGIC   (SELECT ROUND(AVG(total_skills), 1) FROM demos.skills_empleados.gold_employee_profile) AS skills_promedio_por_persona;
+# MAGIC   (SELECT COUNT(DISTINCT employee_id) FROM skills_demo.skills_empleados.gold_skill_confidence) AS empleados_perfilados,
+# MAGIC   (SELECT COUNT(*) FROM skills_demo.skills_empleados.skill_taxonomy_silver) AS skills_en_catalogo,
+# MAGIC   (SELECT COUNT(*) FROM skills_demo.skills_empleados.gold_skill_confidence) AS asignaciones_skill_empleado,
+# MAGIC   (SELECT ROUND(AVG(total_skills), 1) FROM skills_demo.skills_empleados.gold_employee_profile) AS skills_promedio_por_persona;
 
 # COMMAND ----------
 
@@ -82,8 +82,8 @@
 # MAGIC     COUNT(DISTINCT CASE WHEN gc.confidence_tier IN ('Expert Verified', 'Confident') THEN gc.employee_id END) * 100.0 
 # MAGIC     / NULLIF(COUNT(DISTINCT g.employee_id), 0)
 # MAGIC   , 1) AS pct_cobertura_verificada
-# MAGIC FROM demos.skills_empleados.gold_skill_gap g
-# MAGIC LEFT JOIN demos.skills_empleados.gold_skill_confidence gc
+# MAGIC FROM skills_demo.skills_empleados.gold_skill_gap g
+# MAGIC LEFT JOIN skills_demo.skills_empleados.gold_skill_confidence gc
 # MAGIC   ON g.employee_id = gc.employee_id
 # MAGIC GROUP BY g.department
 # MAGIC ORDER BY pct_cobertura_verificada DESC;
@@ -104,7 +104,7 @@
 # MAGIC SELECT
 # MAGIC   employee_id,
 # MAGIC   SUM(CASE WHEN confidence_tier IN ('Expert Verified', 'Confident', 'Developing') THEN 1 ELSE 0 END) AS skills_verificadas
-# MAGIC FROM demos.skills_empleados.gold_skill_confidence
+# MAGIC FROM skills_demo.skills_empleados.gold_skill_confidence
 # MAGIC GROUP BY employee_id
 # MAGIC ORDER BY skills_verificadas;
 
@@ -125,7 +125,7 @@
 # MAGIC   evidence_source AS fuente,
 # MAGIC   COUNT(*) AS registros,
 # MAGIC   ROUND(COUNT(*) * 100.0 / SUM(COUNT(*)) OVER (), 1) AS pct
-# MAGIC FROM demos.skills_empleados.skill_evidence
+# MAGIC FROM skills_demo.skills_empleados.skill_evidence
 # MAGIC GROUP BY evidence_source
 # MAGIC ORDER BY registros DESC;
 
@@ -147,7 +147,7 @@
 # MAGIC   DATE_TRUNC('month', detected_at) AS mes,
 # MAGIC   COUNT(*) AS nuevas_evidencias,
 # MAGIC   COUNT(DISTINCT employee_id) AS empleados_activos
-# MAGIC FROM demos.skills_empleados.skill_evidence
+# MAGIC FROM skills_demo.skills_empleados.skill_evidence
 # MAGIC WHERE detected_at >= DATEADD(MONTH, -12, current_timestamp())
 # MAGIC GROUP BY DATE_TRUNC('month', detected_at)
 # MAGIC ORDER BY mes;
@@ -183,7 +183,7 @@
 # MAGIC   COUNT(*) AS skills_normalizadas,
 # MAGIC   ROUND(COUNT(*) * 100.0 / SUM(COUNT(*)) OVER (), 1) AS pct_total,
 # MAGIC   ROUND(AVG(similarity_score), 2) AS confianza_promedio
-# MAGIC FROM demos.skills_empleados.gold_skill_normalization
+# MAGIC FROM skills_demo.skills_empleados.gold_skill_normalization
 # MAGIC GROUP BY normalization_method
 # MAGIC ORDER BY skills_normalizadas DESC;
 
@@ -208,7 +208,7 @@
 # MAGIC   COUNT(*) AS num_skills,
 # MAGIC   SUM(frequency_in_org) AS uso_total_org,
 # MAGIC   SUM(CASE WHEN is_emerging THEN 1 ELSE 0 END) AS emergentes
-# MAGIC FROM demos.skills_empleados.skill_taxonomy_silver
+# MAGIC FROM skills_demo.skills_empleados.skill_taxonomy_silver
 # MAGIC GROUP BY category_l1, category_l2, category_l3
 # MAGIC ORDER BY category_l1, category_l2, num_skills DESC;
 
@@ -233,7 +233,7 @@
 # MAGIC   COUNT(DISTINCT source_cv_id) AS cvs_distintos,
 # MAGIC   MIN(normalized_at) AS primera_vez,
 # MAGIC   MAX(normalized_at) AS ultima_vez
-# MAGIC FROM demos.skills_empleados.gold_skill_normalization
+# MAGIC FROM skills_demo.skills_empleados.gold_skill_normalization
 # MAGIC WHERE is_new_skill = TRUE
 # MAGIC GROUP BY original_text, original_language
 # MAGIC ORDER BY apariciones DESC
@@ -263,7 +263,7 @@
 # MAGIC   END AS idioma_origen,
 # MAGIC   normalization_method AS metodo,
 # MAGIC   COUNT(*) AS total
-# MAGIC FROM demos.skills_empleados.gold_skill_normalization
+# MAGIC FROM skills_demo.skills_empleados.gold_skill_normalization
 # MAGIC WHERE skill_canonical_id IS NOT NULL
 # MAGIC GROUP BY original_language, normalization_method
 # MAGIC ORDER BY idioma_origen, total DESC;
@@ -287,8 +287,8 @@
 # MAGIC   s.synonym_type AS tipo,
 # MAGIC   s.similarity_score AS similitud,
 # MAGIC   s.source AS origen
-# MAGIC FROM demos.skills_empleados.skill_synonyms_silver s
-# MAGIC JOIN demos.skills_empleados.skill_taxonomy_silver t
+# MAGIC FROM skills_demo.skills_empleados.skill_synonyms_silver s
+# MAGIC JOIN skills_demo.skills_empleados.skill_taxonomy_silver t
 # MAGIC   ON s.skill_canonical_id = t.skill_canonical_id
 # MAGIC WHERE s.source = 'ai_detected'
 # MAGIC ORDER BY s.similarity_score DESC
@@ -325,7 +325,7 @@
 # MAGIC   COUNT(*) AS total_asignaciones,
 # MAGIC   ROUND(COUNT(*) * 100.0 / SUM(COUNT(*)) OVER (), 1) AS pct,
 # MAGIC   ROUND(AVG(confidence_score), 1) AS score_promedio
-# MAGIC FROM demos.skills_empleados.gold_skill_confidence
+# MAGIC FROM skills_demo.skills_empleados.gold_skill_confidence
 # MAGIC GROUP BY confidence_tier
 # MAGIC ORDER BY 
 # MAGIC   CASE confidence_tier
@@ -359,7 +359,7 @@
 # MAGIC   ROUND(AVG(certification_score * 0.15), 1) AS contrib_cert,
 # MAGIC   ROUND(AVG(recency_score * 0.10), 1) AS contrib_recencia,
 # MAGIC   ROUND(AVG(consistency_score * 0.05), 1) AS contrib_consistencia
-# MAGIC FROM demos.skills_empleados.gold_skill_confidence
+# MAGIC FROM skills_demo.skills_empleados.gold_skill_confidence
 # MAGIC GROUP BY confidence_tier
 # MAGIC ORDER BY 
 # MAGIC   CASE confidence_tier
@@ -383,7 +383,7 @@
 # MAGIC
 # MAGIC WITH skill_counts AS (
 # MAGIC   SELECT skill_name_en, COUNT(*) AS cnt
-# MAGIC   FROM demos.skills_empleados.gold_skill_confidence
+# MAGIC   FROM skills_demo.skills_empleados.gold_skill_confidence
 # MAGIC   GROUP BY skill_name_en
 # MAGIC ),
 # MAGIC top_skills AS (
@@ -397,7 +397,7 @@
 # MAGIC   gc.skill_name_en AS skill,
 # MAGIC   gc.confidence_tier AS tier,
 # MAGIC   COUNT(DISTINCT gc.employee_id) AS empleados
-# MAGIC FROM demos.skills_empleados.gold_skill_confidence gc
+# MAGIC FROM skills_demo.skills_empleados.gold_skill_confidence gc
 # MAGIC INNER JOIN top_skills ts ON gc.skill_name_en = ts.skill_name_en
 # MAGIC GROUP BY gc.skill_name_en, gc.confidence_tier
 # MAGIC ORDER BY skill, 
@@ -424,7 +424,7 @@
 # MAGIC   ROUND(
 # MAGIC     SUM(CASE WHEN manager_endorsement_score = 0 THEN 1 ELSE 0 END) * 100.0 / COUNT(*)
 # MAGIC   , 1) AS pct_sin_manager
-# MAGIC FROM demos.skills_empleados.gold_skill_confidence
+# MAGIC FROM skills_demo.skills_empleados.gold_skill_confidence
 # MAGIC GROUP BY category_l1
 # MAGIC ORDER BY pct_sin_manager DESC;
 
@@ -454,7 +454,7 @@
 # MAGIC     WHEN manager_assessed_level > self_declared_level + 1 THEN 'Infraestimacion'
 # MAGIC     ELSE 'Alineado'
 # MAGIC   END AS tipo_discrepancia
-# MAGIC FROM demos.skills_empleados.gold_skill_confidence
+# MAGIC FROM skills_demo.skills_empleados.gold_skill_confidence
 # MAGIC WHERE self_declared_level > 0 AND manager_assessed_level > 0
 # MAGIC ORDER BY ABS(self_declared_level - manager_assessed_level) DESC
 # MAGIC LIMIT 100;
@@ -487,7 +487,7 @@
 # MAGIC   SUM(CASE WHEN gap_severity = 'moderate_gap' THEN 1 ELSE 0 END) AS gaps_moderados,
 # MAGIC   SUM(CASE WHEN gap_severity = 'growth_opportunity' THEN 1 ELSE 0 END) AS oportunidades_crecimiento,
 # MAGIC   SUM(CASE WHEN gap_severity IN ('strength', 'superstar') THEN 1 ELSE 0 END) AS fortalezas
-# MAGIC FROM demos.skills_empleados.gold_skill_gap;
+# MAGIC FROM skills_demo.skills_empleados.gold_skill_gap;
 
 # COMMAND ----------
 
@@ -512,7 +512,7 @@
 # MAGIC   ROUND(AVG(required_confidence), 1) AS requerido,
 # MAGIC   COUNT(DISTINCT employee_id) AS empleados_afectados,
 # MAGIC   MAX(gap_severity) AS severidad_max
-# MAGIC FROM demos.skills_empleados.gold_skill_gap
+# MAGIC FROM skills_demo.skills_empleados.gold_skill_gap
 # MAGIC WHERE gap_severity IN ('critical_gap', 'moderate_gap')
 # MAGIC GROUP BY role_title, skill_name_en
 # MAGIC HAVING COUNT(DISTINCT employee_id) >= 2
@@ -539,7 +539,7 @@
 # MAGIC   COUNT(DISTINCT employee_id) AS empleados_afectados,
 # MAGIC   ROUND(AVG(actual_confidence), 0) AS confidence_actual_avg,
 # MAGIC   ROUND(AVG(required_confidence), 0) AS requerido_avg
-# MAGIC FROM demos.skills_empleados.gold_skill_gap
+# MAGIC FROM skills_demo.skills_empleados.gold_skill_gap
 # MAGIC WHERE gap_severity IN ('critical_gap', 'moderate_gap')
 # MAGIC GROUP BY skill_name_en, role_title
 # MAGIC ORDER BY prioridad_total DESC
@@ -564,7 +564,7 @@
 # MAGIC   COUNT(*) AS total,
 # MAGIC   ROUND(AVG(actual_confidence), 1) AS confidence_promedio,
 # MAGIC   ROUND(AVG(peer_median), 1) AS peer_median_promedio
-# MAGIC FROM demos.skills_empleados.gold_skill_gap
+# MAGIC FROM skills_demo.skills_empleados.gold_skill_gap
 # MAGIC WHERE peer_position IS NOT NULL
 # MAGIC GROUP BY peer_position
 # MAGIC ORDER BY 
@@ -596,7 +596,7 @@
 # MAGIC   gap_points AS brecha,
 # MAGIC   peer_position AS vs_peers,
 # MAGIC   recommended_action AS accion_recomendada
-# MAGIC FROM demos.skills_empleados.gold_skill_gap
+# MAGIC FROM skills_demo.skills_empleados.gold_skill_gap
 # MAGIC WHERE gap_severity IN ('critical_gap', 'moderate_gap')
 # MAGIC ORDER BY priority_score DESC
 # MAGIC LIMIT 25;
@@ -639,7 +639,7 @@
 # MAGIC   pipeline_health AS salud_pipeline,
 # MAGIC   days_to_fill_target AS dias_para_cubrir,
 # MAGIC   pipeline_recommendation AS recomendacion
-# MAGIC FROM demos.skills_empleados.v_recruiting_pipeline
+# MAGIC FROM skills_demo.skills_empleados.v_recruiting_pipeline
 # MAGIC ORDER BY 
 # MAGIC   CASE pipeline_health WHEN 'Critical' THEN 1 WHEN 'At Risk' THEN 2 WHEN 'Moderate' THEN 3 ELSE 4 END;
 
@@ -672,7 +672,7 @@
 # MAGIC   candidate_city AS ciudad,
 # MAGIC   candidate_work_mode AS modalidad,
 # MAGIC   recruiter_action AS siguiente_paso
-# MAGIC FROM demos.skills_empleados.gold_recruiting_shortlist
+# MAGIC FROM skills_demo.skills_empleados.gold_recruiting_shortlist
 # MAGIC WHERE vacancy_title = 'ML Engineer - GenAI'  -- Parametrizar en dashboard
 # MAGIC ORDER BY rank_position
 # MAGIC LIMIT 10;
@@ -693,25 +693,25 @@
 # MAGIC
 # MAGIC SELECT dimension, score FROM (
 # MAGIC   SELECT 'Skills Exactas' AS dimension, exact_skill_match_score AS score, 1 AS ord
-# MAGIC   FROM demos.skills_empleados.gold_recruiting_shortlist WHERE vacancy_title = 'ML Engineer - GenAI' AND rank_position = 1
+# MAGIC   FROM skills_demo.skills_empleados.gold_recruiting_shortlist WHERE vacancy_title = 'ML Engineer - GenAI' AND rank_position = 1
 # MAGIC   UNION ALL
 # MAGIC   SELECT 'Skills Adyacentes', adjacent_skill_score, 2
-# MAGIC   FROM demos.skills_empleados.gold_recruiting_shortlist WHERE vacancy_title = 'ML Engineer - GenAI' AND rank_position = 1
+# MAGIC   FROM skills_demo.skills_empleados.gold_recruiting_shortlist WHERE vacancy_title = 'ML Engineer - GenAI' AND rank_position = 1
 # MAGIC   UNION ALL
 # MAGIC   SELECT 'Potencial Aprendizaje', learning_potential_score, 3
-# MAGIC   FROM demos.skills_empleados.gold_recruiting_shortlist WHERE vacancy_title = 'ML Engineer - GenAI' AND rank_position = 1
+# MAGIC   FROM skills_demo.skills_empleados.gold_recruiting_shortlist WHERE vacancy_title = 'ML Engineer - GenAI' AND rank_position = 1
 # MAGIC   UNION ALL
 # MAGIC   SELECT 'Confianza Perfil', profile_confidence_score, 4
-# MAGIC   FROM demos.skills_empleados.gold_recruiting_shortlist WHERE vacancy_title = 'ML Engineer - GenAI' AND rank_position = 1
+# MAGIC   FROM skills_demo.skills_empleados.gold_recruiting_shortlist WHERE vacancy_title = 'ML Engineer - GenAI' AND rank_position = 1
 # MAGIC   UNION ALL
 # MAGIC   SELECT 'Movilidad Geografica', geo_mobility_score, 5
-# MAGIC   FROM demos.skills_empleados.gold_recruiting_shortlist WHERE vacancy_title = 'ML Engineer - GenAI' AND rank_position = 1
+# MAGIC   FROM skills_demo.skills_empleados.gold_recruiting_shortlist WHERE vacancy_title = 'ML Engineer - GenAI' AND rank_position = 1
 # MAGIC   UNION ALL
 # MAGIC   SELECT 'Modalidad Trabajo', work_mode_score, 6
-# MAGIC   FROM demos.skills_empleados.gold_recruiting_shortlist WHERE vacancy_title = 'ML Engineer - GenAI' AND rank_position = 1
+# MAGIC   FROM skills_demo.skills_empleados.gold_recruiting_shortlist WHERE vacancy_title = 'ML Engineer - GenAI' AND rank_position = 1
 # MAGIC   UNION ALL
 # MAGIC   SELECT 'Aspiraciones', aspiration_alignment_score, 7
-# MAGIC   FROM demos.skills_empleados.gold_recruiting_shortlist WHERE vacancy_title = 'ML Engineer - GenAI' AND rank_position = 1
+# MAGIC   FROM skills_demo.skills_empleados.gold_recruiting_shortlist WHERE vacancy_title = 'ML Engineer - GenAI' AND rank_position = 1
 # MAGIC ) t
 # MAGIC ORDER BY ord;
 
@@ -734,7 +734,7 @@
 # MAGIC   supply_confident AS empleados_con_confidence,
 # MAGIC   supply_expert AS empleados_expertos,
 # MAGIC   supply_demand_status AS estado
-# MAGIC FROM demos.skills_empleados.v_skill_demand_supply
+# MAGIC FROM skills_demo.skills_empleados.v_skill_demand_supply
 # MAGIC WHERE demand_vacancies > 0
 # MAGIC ORDER BY 
 # MAGIC   CASE supply_demand_status 
@@ -765,7 +765,7 @@
 # MAGIC   match_tier AS tier,
 # MAGIC   ai_explanation AS explicacion_ia,
 # MAGIC   recruiter_action AS accion
-# MAGIC FROM demos.skills_empleados.gold_recruiting_shortlist
+# MAGIC FROM skills_demo.skills_empleados.gold_recruiting_shortlist
 # MAGIC WHERE rank_position <= 3
 # MAGIC ORDER BY vacancy_title, rank_position;
 
@@ -801,7 +801,7 @@
 # MAGIC   ROUND(COUNT(*) * 100.0 / SUM(COUNT(*)) OVER (), 1) AS pct,
 # MAGIC   ROUND(AVG(days_since_last_update), 0) AS dias_promedio,
 # MAGIC   ROUND(AVG(profile_completeness), 0) AS completitud_promedio
-# MAGIC FROM demos.skills_empleados.gold_profile_staleness
+# MAGIC FROM skills_demo.skills_empleados.gold_profile_staleness
 # MAGIC GROUP BY staleness_tier
 # MAGIC ORDER BY 
 # MAGIC   CASE staleness_tier
@@ -831,7 +831,7 @@
 # MAGIC   staleness_tier AS estado,
 # MAGIC   profile_completeness AS completitud,
 # MAGIC   nudge_type AS tipo_alerta
-# MAGIC FROM demos.skills_empleados.gold_profile_staleness
+# MAGIC FROM skills_demo.skills_empleados.gold_profile_staleness
 # MAGIC ORDER BY days_since_last_update DESC;
 
 # COMMAND ----------
@@ -859,7 +859,7 @@
 # MAGIC   COUNT(*) AS empleados,
 # MAGIC   ROUND(AVG(days_since_last_update), 0) AS dias_promedio,
 # MAGIC   ROUND(AVG(avg_confidence), 1) AS confianza_promedio
-# MAGIC FROM demos.skills_empleados.gold_profile_staleness
+# MAGIC FROM skills_demo.skills_empleados.gold_profile_staleness
 # MAGIC GROUP BY nudge_type
 # MAGIC ORDER BY 
 # MAGIC   CASE nudge_type
@@ -886,7 +886,7 @@
 # MAGIC   ROUND(AVG(avg_confidence), 1) AS confianza_promedio,
 # MAGIC   ROUND(AVG(profile_completeness), 0) AS completitud_promedio,
 # MAGIC   COUNT(*) AS empleados
-# MAGIC FROM demos.skills_empleados.gold_profile_staleness
+# MAGIC FROM skills_demo.skills_empleados.gold_profile_staleness
 # MAGIC GROUP BY staleness_tier
 # MAGIC ORDER BY dias_sin_actualizar;
 
@@ -910,7 +910,7 @@
 # MAGIC   avg_confidence AS confianza,
 # MAGIC   recommended_action AS accion,
 # MAGIC   ROUND(urgency_score, 2) AS urgencia
-# MAGIC FROM demos.skills_empleados.gold_profile_staleness
+# MAGIC FROM skills_demo.skills_empleados.gold_profile_staleness
 # MAGIC WHERE nudge_type NOT IN ('none')
 # MAGIC ORDER BY urgency_score DESC
 # MAGIC LIMIT 30;

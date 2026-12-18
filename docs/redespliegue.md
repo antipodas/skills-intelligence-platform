@@ -1,5 +1,7 @@
 # Skills Intelligence Platform: Demo
 
+> **Nota (inglés en el README):** el camino verificado y mantenido está en la sección *Deploy* de [README.md](../README.md) (bundle, scripts y 80 CVs por defecto). Este documento conserva los pasos originales del despliegue de 500 CVs; los números de la sección 6.3 (500 empleados, 79 skills) corresponden a ese despliegue.
+
 Demo end-to-end de **People Analytics & Recruiting centrada en skills** sobre
 Databricks: ingesta de CVs multiidioma en PDF, extracción con IA, taxonomía
 canónica, confidence score, gap analysis y matching de vacantes explicable.
@@ -17,7 +19,7 @@ Superficies de consumo: **Genie Space**, **Dashboard AI/BI (Lakeview)** y una
 | Recurso | Valor |
 |---|---|
 | Workspace | `<profile>` (`<your-workspace-host>`) |
-| Catálogo / schema | `demos.skills_empleados` |
+| Catálogo / schema | `skills_demo.skills_empleados` |
 | SQL Warehouse | `<SQL_WAREHOUSE_ID>` |
 | Genie Space | `<GENIE_SPACE_ID>` |
 | Dashboard | `<DASHBOARD_ID>` |
@@ -74,7 +76,7 @@ databricks current-user me -p "$PROFILE"
 databricks warehouses list -p "$PROFILE"
 ```
 
-### 1. Crear el catálogo `demos`
+### 1. Crear el catálogo `skills_demo`
 
 > El notebook de setup **no** crea el catálogo: en metastores con Default Storage
 > `CREATE CATALOG` falla aunque el catálogo ya exista (ver desarrollo-y-lecciones.md §4.1).
@@ -86,13 +88,13 @@ databricks catalogs list -p "$PROFILE"
 databricks catalogs get <catalogo_existente> -p "$PROFILE" | grep storage_root
 ```
 
-Crea `demos` con una ruta bajo ese mismo contenedor (sufijo `/demos`):
+Crea `skills_demo` con una ruta bajo ese mismo contenedor (sufijo `/skills_demo`):
 
 ```bash
-export STORAGE_ROOT="abfss://<container>@<storage-account>.dfs.core.windows.net/<workspace-path>/demos"
+export STORAGE_ROOT="abfss://<container>@<storage-account>.dfs.core.windows.net/<workspace-path>/skills_demo"
 
 databricks catalogs create -p "$PROFILE" --json "{
-  \"name\": \"demos\",
+  \"name\": \"skills_demo\",
   \"comment\": \"Demos catalog - Skills Intelligence\",
   \"storage_root\": \"${STORAGE_ROOT}\"
 }"
@@ -101,7 +103,7 @@ databricks catalogs create -p "$PROFILE" --json "{
 Si el metastore **sí** tiene storage root, basta con:
 
 ```bash
-databricks catalogs create -p "$PROFILE" --json '{"name":"demos"}'
+databricks catalogs create -p "$PROFILE" --json '{"name":"skills_demo"}'
 ```
 
 ### 2. Arrancar el warehouse y subir los notebooks
@@ -161,7 +163,7 @@ Comprueba que los datos están:
 ```bash
 databricks api post /api/2.0/sql/statements -p "$PROFILE" --json "{
   \"warehouse_id\": \"${WAREHOUSE_ID}\",
-  \"statement\": \"SELECT COUNT(DISTINCT employee_id) empleados, (SELECT COUNT(*) FROM demos.skills_empleados.skill_taxonomy_silver) skills FROM demos.skills_empleados.gold_skill_confidence\",
+  \"statement\": \"SELECT COUNT(DISTINCT employee_id) empleados, (SELECT COUNT(*) FROM skills_demo.skills_empleados.skill_taxonomy_silver) skills FROM skills_demo.skills_empleados.gold_skill_confidence\",
   \"wait_timeout\": \"50s\"
 }"
 ```
@@ -179,12 +181,12 @@ import json, os
 from databricks.sdk import WorkspaceClient
 w = WorkspaceClient(profile=os.environ["PROFILE"])
 tables = sorted([
-  "demos.skills_empleados.gold_employee_profile",
-  "demos.skills_empleados.gold_skill_confidence",
-  "demos.skills_empleados.gold_skill_gap",
-  "demos.skills_empleados.gold_internal_mobility_match",
-  "demos.skills_empleados.gold_skill_normalization",
-  "demos.skills_empleados.gold_profile_staleness",
+  "skills_demo.skills_empleados.gold_employee_profile",
+  "skills_demo.skills_empleados.gold_skill_confidence",
+  "skills_demo.skills_empleados.gold_skill_gap",
+  "skills_demo.skills_empleados.gold_internal_mobility_match",
+  "skills_demo.skills_empleados.gold_skill_normalization",
+  "skills_demo.skills_empleados.gold_profile_staleness",
 ])
 ss = {"version": 2, "data_sources": {"tables": [{"identifier": t} for t in tables]}}
 r = w.api_client.do("POST", "/api/2.0/genie/spaces", body={
@@ -273,9 +275,9 @@ export SP_APP_ID=$(databricks service-principals get "$SP_NUM" -p "$PROFILE" \
 echo "service principal: $SP_APP_ID"
 
 # Grants de lectura sobre catálogo y schema
-for G in "USE CATALOG ON CATALOG demos" \
-         "USE SCHEMA ON SCHEMA demos.skills_empleados" \
-         "SELECT ON SCHEMA demos.skills_empleados"; do
+for G in "USE CATALOG ON CATALOG skills_demo" \
+         "USE SCHEMA ON SCHEMA skills_demo.skills_empleados" \
+         "SELECT ON SCHEMA skills_demo.skills_empleados"; do
   databricks api post /api/2.0/sql/statements -p "$PROFILE" --json "{
     \"warehouse_id\": \"${WAREHOUSE_ID}\",
     \"statement\": \"GRANT ${G} TO \`${SP_APP_ID}\`\",

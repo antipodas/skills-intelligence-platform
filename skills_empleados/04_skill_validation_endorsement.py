@@ -72,7 +72,7 @@
 
 # DBTITLE 1,Set Context
 # MAGIC %sql
-# MAGIC USE CATALOG demos;
+# MAGIC USE CATALOG skills_demo;
 # MAGIC USE SCHEMA skills_empleados;
 
 # COMMAND ----------
@@ -91,7 +91,7 @@
 # MAGIC -- TABLA: skill_self_assessments
 # MAGIC -- Autodeclaración del empleado sobre su nivel en una skill
 # MAGIC -- ============================================================
-# MAGIC CREATE TABLE IF NOT EXISTS demos.skills_empleados.skill_self_assessments (
+# MAGIC CREATE TABLE IF NOT EXISTS skills_demo.skills_empleados.skill_self_assessments (
 # MAGIC   assessment_id         STRING    COMMENT 'PK - UUID',
 # MAGIC   employee_id           STRING    COMMENT 'FK a gold_employee_profile',
 # MAGIC   skill_canonical_id    STRING    COMMENT 'FK a skill_taxonomy_silver',
@@ -108,7 +108,7 @@
 # MAGIC -- TABLA: skill_endorsements
 # MAGIC -- Validaciones de manager y peers
 # MAGIC -- ============================================================
-# MAGIC CREATE TABLE IF NOT EXISTS demos.skills_empleados.skill_endorsements (
+# MAGIC CREATE TABLE IF NOT EXISTS skills_demo.skills_empleados.skill_endorsements (
 # MAGIC   endorsement_id        STRING    COMMENT 'PK - UUID',
 # MAGIC   employee_id           STRING    COMMENT 'Empleado endorsado (target)',
 # MAGIC   skill_canonical_id    STRING    COMMENT 'FK a skill_taxonomy_silver',
@@ -127,7 +127,7 @@
 # MAGIC -- TABLA: skill_certifications
 # MAGIC -- Certificaciones externas verificables
 # MAGIC -- ============================================================
-# MAGIC CREATE TABLE IF NOT EXISTS demos.skills_empleados.skill_certifications (
+# MAGIC CREATE TABLE IF NOT EXISTS skills_demo.skills_empleados.skill_certifications (
 # MAGIC   certification_id      STRING    COMMENT 'PK - UUID',
 # MAGIC   employee_id           STRING    COMMENT 'FK a gold_employee_profile',
 # MAGIC   skill_canonical_id    STRING    COMMENT 'FK - skill principal que valida',
@@ -147,7 +147,7 @@
 # MAGIC -- TABLA: skill_evidence
 # MAGIC -- Evidencia objetiva de uso de una skill
 # MAGIC -- ============================================================
-# MAGIC CREATE TABLE IF NOT EXISTS demos.skills_empleados.skill_evidence (
+# MAGIC CREATE TABLE IF NOT EXISTS skills_demo.skills_empleados.skill_evidence (
 # MAGIC   evidence_id           STRING    COMMENT 'PK - UUID',
 # MAGIC   employee_id           STRING    COMMENT 'FK a gold_employee_profile',
 # MAGIC   skill_canonical_id    STRING    COMMENT 'FK a skill_taxonomy_silver',
@@ -190,7 +190,7 @@ random.seed(42)
 # Obtener empleados y sus skills normalizadas
 employees_df = spark.sql("""
     SELECT DISTINCT e.employee_id, e.cv_id
-    FROM demos.skills_empleados.cv_registry e
+    FROM skills_demo.skills_empleados.cv_registry e
     WHERE e.processing_status IN ('extracted', 'pending')
 """)
 employee_ids = [row.employee_id for row in employees_df.collect()]
@@ -198,7 +198,7 @@ employee_ids = [row.employee_id for row in employees_df.collect()]
 # Obtener skills canonicas del catalogo
 skills_df = spark.sql("""
     SELECT skill_canonical_id, skill_name_en, is_technical
-    FROM demos.skills_empleados.skill_taxonomy_silver
+    FROM skills_demo.skills_empleados.skill_taxonomy_silver
 """)
 skills = [(row.skill_canonical_id, row.skill_name_en, row.is_technical) for row in skills_df.collect()]
 
@@ -232,7 +232,7 @@ sa_schema = StructType([
     StructField('is_current', BooleanType()),
 ])
 sa_df = spark.createDataFrame(self_assessments, schema=sa_schema)
-sa_df.write.mode("overwrite").option("overwriteSchema", "true").saveAsTable("demos.skills_empleados.skill_self_assessments")
+sa_df.write.mode("overwrite").option("overwriteSchema", "true").saveAsTable("skills_demo.skills_empleados.skill_self_assessments")
 print(f"Self assessments: {sa_df.count()}")
 
 # --- ENDORSEMENTS ---
@@ -276,7 +276,7 @@ end_schema = StructType([
     StructField('is_active', BooleanType()),
 ])
 end_df = spark.createDataFrame(endorsements, schema=end_schema)
-end_df.write.mode("overwrite").option("overwriteSchema", "true").saveAsTable("demos.skills_empleados.skill_endorsements")
+end_df.write.mode("overwrite").option("overwriteSchema", "true").saveAsTable("skills_demo.skills_empleados.skill_endorsements")
 print(f"Endorsements: {end_df.count()} (manager + peer)")
 
 # --- CERTIFICATIONS ---
@@ -326,7 +326,7 @@ cert_schema = StructType([
     StructField('certification_level', StringType()),
 ])
 cert_df = spark.createDataFrame(certifications, schema=cert_schema)
-cert_df.write.mode("overwrite").option("overwriteSchema", "true").saveAsTable("demos.skills_empleados.skill_certifications")
+cert_df.write.mode("overwrite").option("overwriteSchema", "true").saveAsTable("skills_demo.skills_empleados.skill_certifications")
 print(f"Certifications: {cert_df.count()}")
 
 # --- SKILL EVIDENCE ---
@@ -369,7 +369,7 @@ evidence_schema = StructType([
     StructField('detected_at', TimestampType()),
 ])
 evidence_df = spark.createDataFrame(evidences, schema=evidence_schema)
-evidence_df.write.mode("overwrite").option("overwriteSchema", "true").saveAsTable("demos.skills_empleados.skill_evidence")
+evidence_df.write.mode("overwrite").option("overwriteSchema", "true").saveAsTable("skills_demo.skills_empleados.skill_evidence")
 print(f"Evidence records: {evidence_df.count()}")
 
 print("\n" + "="*60)
@@ -398,7 +398,7 @@ print("="*60)
 # MAGIC -- ============================================================
 # MAGIC -- Cada sub-score se calcula en escala 0-100, luego se pondera.
 # MAGIC
-# MAGIC CREATE OR REPLACE TABLE demos.skills_empleados.gold_skill_confidence AS
+# MAGIC CREATE OR REPLACE TABLE skills_demo.skills_empleados.gold_skill_confidence AS
 # MAGIC
 # MAGIC WITH 
 # MAGIC -- ========== SUB-SCORE 1: CV Evidence (0-100) ==========
@@ -410,7 +410,7 @@ print("="*60)
 # MAGIC     LEAST(100, MAX(strength) * 20 + (COUNT(*) - 1) * 5) AS cv_evidence_score,
 # MAGIC     MAX(evidence_date) AS last_evidence_date,
 # MAGIC     COUNT(*) AS evidence_count
-# MAGIC   FROM demos.skills_empleados.skill_evidence
+# MAGIC   FROM skills_demo.skills_empleados.skill_evidence
 # MAGIC   GROUP BY employee_id, skill_canonical_id
 # MAGIC ),
 # MAGIC
@@ -423,7 +423,7 @@ print("="*60)
 # MAGIC     LEAST(100, (declared_level * 18) + (confidence_in_self * 2)) AS self_assessment_score,
 # MAGIC     declared_level,
 # MAGIC     assessed_at
-# MAGIC   FROM demos.skills_empleados.skill_self_assessments
+# MAGIC   FROM skills_demo.skills_empleados.skill_self_assessments
 # MAGIC   WHERE is_current = TRUE
 # MAGIC ),
 # MAGIC
@@ -436,7 +436,7 @@ print("="*60)
 # MAGIC     MAX(endorsed_level) * 20 AS manager_endorsement_score,
 # MAGIC     MAX(endorsed_at) AS last_manager_endorsement,
 # MAGIC     COUNT(*) AS manager_endorsement_count
-# MAGIC   FROM demos.skills_empleados.skill_endorsements
+# MAGIC   FROM skills_demo.skills_empleados.skill_endorsements
 # MAGIC   WHERE endorser_role = 'manager' AND is_active = TRUE
 # MAGIC   GROUP BY employee_id, skill_canonical_id
 # MAGIC ),
@@ -452,7 +452,7 @@ print("="*60)
 # MAGIC     ) AS peer_endorsement_score,
 # MAGIC     COUNT(DISTINCT endorser_id) AS num_peer_endorsers,
 # MAGIC     MAX(endorsed_at) AS last_peer_endorsement
-# MAGIC   FROM demos.skills_empleados.skill_endorsements
+# MAGIC   FROM skills_demo.skills_empleados.skill_endorsements
 # MAGIC   WHERE endorser_role = 'peer' AND is_active = TRUE
 # MAGIC   GROUP BY employee_id, skill_canonical_id
 # MAGIC ),
@@ -478,7 +478,7 @@ print("="*60)
 # MAGIC     AS certification_score,
 # MAGIC     MAX(CASE WHEN NOT is_expired THEN certification_name END) AS active_certification,
 # MAGIC     COUNT(*) AS num_certifications
-# MAGIC   FROM demos.skills_empleados.skill_certifications
+# MAGIC   FROM skills_demo.skills_empleados.skill_certifications
 # MAGIC   GROUP BY employee_id, skill_canonical_id
 # MAGIC ),
 # MAGIC
@@ -496,7 +496,7 @@ print("="*60)
 # MAGIC       ELSE 15
 # MAGIC     END AS recency_score,
 # MAGIC     DATEDIFF(current_date(), MAX(evidence_date)) AS days_since_last_use
-# MAGIC   FROM demos.skills_empleados.skill_evidence
+# MAGIC   FROM skills_demo.skills_empleados.skill_evidence
 # MAGIC   GROUP BY employee_id, skill_canonical_id
 # MAGIC ),
 # MAGIC
@@ -523,17 +523,17 @@ print("="*60)
 # MAGIC     pe.endorsed_level_avg AS peer_level
 # MAGIC   FROM (
 # MAGIC     SELECT employee_id, skill_canonical_id, declared_level
-# MAGIC     FROM demos.skills_empleados.skill_self_assessments WHERE is_current = TRUE
+# MAGIC     FROM skills_demo.skills_empleados.skill_self_assessments WHERE is_current = TRUE
 # MAGIC   ) sa
 # MAGIC   LEFT JOIN (
 # MAGIC     SELECT employee_id, skill_canonical_id, AVG(endorsed_level) AS endorsed_level_avg
-# MAGIC     FROM demos.skills_empleados.skill_endorsements
+# MAGIC     FROM skills_demo.skills_empleados.skill_endorsements
 # MAGIC     WHERE endorser_role = 'manager' AND is_active = TRUE
 # MAGIC     GROUP BY employee_id, skill_canonical_id
 # MAGIC   ) me ON sa.employee_id = me.employee_id AND sa.skill_canonical_id = me.skill_canonical_id
 # MAGIC   LEFT JOIN (
 # MAGIC     SELECT employee_id, skill_canonical_id, AVG(endorsed_level) AS endorsed_level_avg
-# MAGIC     FROM demos.skills_empleados.skill_endorsements
+# MAGIC     FROM skills_demo.skills_empleados.skill_endorsements
 # MAGIC     WHERE endorser_role = 'peer' AND is_active = TRUE
 # MAGIC     GROUP BY employee_id, skill_canonical_id
 # MAGIC   ) pe ON sa.employee_id = pe.employee_id AND sa.skill_canonical_id = pe.skill_canonical_id
@@ -553,11 +553,11 @@ print("="*60)
 # MAGIC       ELSE 0.50
 # MAGIC     END AS freshness_multiplier
 # MAGIC   FROM (
-# MAGIC     SELECT employee_id, MAX(assessed_at) AS last_activity FROM demos.skills_empleados.skill_self_assessments GROUP BY employee_id
+# MAGIC     SELECT employee_id, MAX(assessed_at) AS last_activity FROM skills_demo.skills_empleados.skill_self_assessments GROUP BY employee_id
 # MAGIC     UNION ALL
-# MAGIC     SELECT employee_id, MAX(endorsed_at) FROM demos.skills_empleados.skill_endorsements GROUP BY employee_id
+# MAGIC     SELECT employee_id, MAX(endorsed_at) FROM skills_demo.skills_empleados.skill_endorsements GROUP BY employee_id
 # MAGIC     UNION ALL
-# MAGIC     SELECT employee_id, MAX(detected_at) FROM demos.skills_empleados.skill_evidence GROUP BY employee_id
+# MAGIC     SELECT employee_id, MAX(detected_at) FROM skills_demo.skills_empleados.skill_evidence GROUP BY employee_id
 # MAGIC   ) activity
 # MAGIC   GROUP BY employee_id
 # MAGIC ),
@@ -566,11 +566,11 @@ print("="*60)
 # MAGIC base_universe AS (
 # MAGIC   SELECT DISTINCT employee_id, skill_canonical_id
 # MAGIC   FROM (
-# MAGIC     SELECT employee_id, skill_canonical_id FROM demos.skills_empleados.skill_self_assessments WHERE is_current = TRUE
+# MAGIC     SELECT employee_id, skill_canonical_id FROM skills_demo.skills_empleados.skill_self_assessments WHERE is_current = TRUE
 # MAGIC     UNION
-# MAGIC     SELECT employee_id, skill_canonical_id FROM demos.skills_empleados.skill_endorsements WHERE is_active = TRUE
+# MAGIC     SELECT employee_id, skill_canonical_id FROM skills_demo.skills_empleados.skill_endorsements WHERE is_active = TRUE
 # MAGIC     UNION
-# MAGIC     SELECT employee_id, skill_canonical_id FROM demos.skills_empleados.skill_evidence
+# MAGIC     SELECT employee_id, skill_canonical_id FROM skills_demo.skills_empleados.skill_evidence
 # MAGIC   )
 # MAGIC )
 # MAGIC
@@ -671,7 +671,7 @@ print("="*60)
 # MAGIC   current_timestamp() AS calculated_at
 # MAGIC
 # MAGIC FROM base_universe b
-# MAGIC LEFT JOIN demos.skills_empleados.skill_taxonomy_silver t
+# MAGIC LEFT JOIN skills_demo.skills_empleados.skill_taxonomy_silver t
 # MAGIC   ON b.skill_canonical_id = t.skill_canonical_id
 # MAGIC LEFT JOIN cv_evidence cv ON b.employee_id = cv.employee_id AND b.skill_canonical_id = cv.skill_canonical_id
 # MAGIC LEFT JOIN self_assess sa ON b.employee_id = sa.employee_id AND b.skill_canonical_id = sa.skill_canonical_id
@@ -699,7 +699,7 @@ print("="*60)
 # MAGIC   ROUND(MAX(confidence_score), 1) AS max_score,
 # MAGIC   ROUND(AVG(total_evidence_count), 1) AS avg_evidence,
 # MAGIC   ROUND(AVG(num_peer_endorsers), 1) AS avg_peers
-# MAGIC FROM demos.skills_empleados.gold_skill_confidence
+# MAGIC FROM skills_demo.skills_empleados.gold_skill_confidence
 # MAGIC GROUP BY confidence_tier
 # MAGIC ORDER BY avg_score DESC;
 
@@ -728,7 +728,7 @@ print("="*60)
 # MAGIC     ' [x', ROUND(freshness_multiplier, 2), ']'
 # MAGIC   ) AS score_breakdown,
 # MAGIC   recommended_action
-# MAGIC FROM demos.skills_empleados.gold_skill_confidence
+# MAGIC FROM skills_demo.skills_empleados.gold_skill_confidence
 # MAGIC ORDER BY confidence_score DESC
 # MAGIC LIMIT 10;
 
@@ -757,7 +757,7 @@ print("="*60)
 # MAGIC --   - coverage_factor: % de skills del rol que tiene evaluadas
 # MAGIC --   - freshness_factor: penalizacion por perfil antiguo
 # MAGIC
-# MAGIC CREATE OR REPLACE VIEW demos.skills_empleados.v_profile_confidence AS
+# MAGIC CREATE OR REPLACE VIEW skills_demo.skills_empleados.v_profile_confidence AS
 # MAGIC
 # MAGIC WITH skill_scores AS (
 # MAGIC   SELECT
@@ -779,7 +779,7 @@ print("="*60)
 # MAGIC     -- Freshness
 # MAGIC     MIN(days_since_profile_update) AS days_since_update,
 # MAGIC     MIN(freshness_multiplier) AS profile_freshness
-# MAGIC   FROM demos.skills_empleados.gold_skill_confidence
+# MAGIC   FROM skills_demo.skills_empleados.gold_skill_confidence
 # MAGIC   GROUP BY employee_id
 # MAGIC )
 # MAGIC
@@ -833,7 +833,7 @@ print("="*60)
 # MAGIC SELECT profile_tier, COUNT(*) AS employees, 
 # MAGIC        ROUND(AVG(profile_confidence_score), 1) AS avg_score,
 # MAGIC        ROUND(AVG(total_skills), 0) AS avg_skills
-# MAGIC FROM demos.skills_empleados.v_profile_confidence
+# MAGIC FROM skills_demo.skills_empleados.v_profile_confidence
 # MAGIC GROUP BY profile_tier
 # MAGIC ORDER BY avg_score DESC;
 
@@ -846,7 +846,7 @@ print("="*60)
 # MAGIC -- ============================================================
 # MAGIC -- Un empleado especifico con todo el contexto visual.
 # MAGIC
-# MAGIC CREATE OR REPLACE VIEW demos.skills_empleados.v_employee_skill_scorecard AS
+# MAGIC CREATE OR REPLACE VIEW skills_demo.skills_empleados.v_employee_skill_scorecard AS
 # MAGIC
 # MAGIC SELECT
 # MAGIC   gc.employee_id,
@@ -876,8 +876,8 @@ print("="*60)
 # MAGIC   -- Profile-level context
 # MAGIC   pc.profile_confidence_score,
 # MAGIC   pc.profile_tier
-# MAGIC FROM demos.skills_empleados.gold_skill_confidence gc
-# MAGIC LEFT JOIN demos.skills_empleados.v_profile_confidence pc
+# MAGIC FROM skills_demo.skills_empleados.gold_skill_confidence gc
+# MAGIC LEFT JOIN skills_demo.skills_empleados.v_profile_confidence pc
 # MAGIC   ON gc.employee_id = pc.employee_id;
 # MAGIC
 # MAGIC SELECT 'Scorecard view created' AS status;
@@ -962,11 +962,11 @@ print("="*60)
 # MAGIC
 # MAGIC ```
 # MAGIC Tablas a registrar:
-# MAGIC - demos.skills_empleados.gold_skill_confidence
-# MAGIC - demos.skills_empleados.v_profile_confidence  
-# MAGIC - demos.skills_empleados.v_employee_skill_scorecard
-# MAGIC - demos.skills_empleados.skill_endorsements
-# MAGIC - demos.skills_empleados.skill_certifications
+# MAGIC - skills_demo.skills_empleados.gold_skill_confidence
+# MAGIC - skills_demo.skills_empleados.v_profile_confidence  
+# MAGIC - skills_demo.skills_empleados.v_employee_skill_scorecard
+# MAGIC - skills_demo.skills_empleados.skill_endorsements
+# MAGIC - skills_demo.skills_empleados.skill_certifications
 # MAGIC
 # MAGIC Instrucciones:
 # MAGIC - confidence_score va de 0 a 100. Mayor es mejor.
@@ -986,7 +986,7 @@ print("="*60)
 # MAGIC -- BONUS: Vista para certificaciones a punto de caducar
 # MAGIC -- ============================================================
 # MAGIC
-# MAGIC CREATE OR REPLACE VIEW demos.skills_empleados.v_expiring_certifications AS
+# MAGIC CREATE OR REPLACE VIEW skills_demo.skills_empleados.v_expiring_certifications AS
 # MAGIC
 # MAGIC SELECT
 # MAGIC   c.employee_id,
@@ -1002,10 +1002,10 @@ print("="*60)
 # MAGIC   END AS urgency,
 # MAGIC   t.skill_name_en,
 # MAGIC   gc.confidence_score AS current_skill_confidence
-# MAGIC FROM demos.skills_empleados.skill_certifications c
-# MAGIC JOIN demos.skills_empleados.skill_taxonomy_silver t
+# MAGIC FROM skills_demo.skills_empleados.skill_certifications c
+# MAGIC JOIN skills_demo.skills_empleados.skill_taxonomy_silver t
 # MAGIC   ON c.skill_canonical_id = t.skill_canonical_id
-# MAGIC LEFT JOIN demos.skills_empleados.gold_skill_confidence gc
+# MAGIC LEFT JOIN skills_demo.skills_empleados.gold_skill_confidence gc
 # MAGIC   ON c.employee_id = gc.employee_id AND c.skill_canonical_id = gc.skill_canonical_id
 # MAGIC WHERE c.is_expired = FALSE
 # MAGIC   AND c.expiry_date <= DATEADD(DAY, 180, current_date())
@@ -1013,7 +1013,7 @@ print("="*60)
 # MAGIC
 # MAGIC -- Preview
 # MAGIC SELECT urgency, COUNT(*) AS certs, ROUND(AVG(current_skill_confidence), 1) AS avg_confidence
-# MAGIC FROM demos.skills_empleados.v_expiring_certifications
+# MAGIC FROM skills_demo.skills_empleados.v_expiring_certifications
 # MAGIC GROUP BY urgency
 # MAGIC ORDER BY 
 # MAGIC   CASE urgency WHEN 'Critical' THEN 1 WHEN 'Warning' THEN 2 ELSE 3 END;
@@ -1027,7 +1027,7 @@ print("="*60)
 # MAGIC -- ============================================================
 # MAGIC -- Detecta skills donde self vs manager vs peers no coinciden
 # MAGIC
-# MAGIC CREATE OR REPLACE VIEW demos.skills_empleados.v_skill_discrepancies AS
+# MAGIC CREATE OR REPLACE VIEW skills_demo.skills_empleados.v_skill_discrepancies AS
 # MAGIC
 # MAGIC SELECT
 # MAGIC   employee_id,
@@ -1044,7 +1044,7 @@ print("="*60)
 # MAGIC   END AS discrepancy_type,
 # MAGIC   confidence_score,
 # MAGIC   consistency_score
-# MAGIC FROM demos.skills_empleados.gold_skill_confidence
+# MAGIC FROM skills_demo.skills_empleados.gold_skill_confidence
 # MAGIC WHERE self_declared_level > 0 
 # MAGIC   AND manager_assessed_level > 0
 # MAGIC   AND (ABS(self_declared_level - manager_assessed_level) > 1
@@ -1054,6 +1054,6 @@ print("="*60)
 # MAGIC -- Preview
 # MAGIC SELECT discrepancy_type, COUNT(*) AS cases,
 # MAGIC        ROUND(AVG(confidence_score), 1) AS avg_confidence
-# MAGIC FROM demos.skills_empleados.v_skill_discrepancies
+# MAGIC FROM skills_demo.skills_empleados.v_skill_discrepancies
 # MAGIC GROUP BY discrepancy_type
 # MAGIC ORDER BY cases DESC;

@@ -53,7 +53,7 @@
 # MAGIC ### Estructura del Volume `hr_documents`
 # MAGIC
 # MAGIC ```
-# MAGIC /Volumes/demos/skills_empleados/hr_documents/
+# MAGIC /Volumes/skills_demo/skills_empleados/hr_documents/
 # MAGIC │
 # MAGIC ├── 01_framework/
 # MAGIC │   ├── Global_Skills_Framework_v3.pdf
@@ -385,7 +385,7 @@
 # MAGIC     "instructions": SYSTEM_PROMPT,  # Del punto 2
 # MAGIC     "retriever_config": {
 # MAGIC         "vector_search_endpoint": "skills_demo_vs_endpoint",
-# MAGIC         "vector_search_index": "demos.skills_empleados.hr_documents_index",
+# MAGIC         "vector_search_index": "skills_demo.skills_empleados.hr_documents_index",
 # MAGIC         "chunk_size": 1024,
 # MAGIC         "chunk_overlap": 128,
 # MAGIC         "top_k": 5,
@@ -406,7 +406,7 @@
 # MAGIC -- El index se crea automáticamente al configurar el Assistant
 # MAGIC -- con Knowledge Source apuntando al Volume.
 # MAGIC -- Alternativa manual:
-# MAGIC CREATE TABLE IF NOT EXISTS demos.skills_empleados.hr_documents_chunks (
+# MAGIC CREATE TABLE IF NOT EXISTS skills_demo.skills_empleados.hr_documents_chunks (
 # MAGIC   chunk_id STRING,
 # MAGIC   document_name STRING,
 # MAGIC   document_path STRING,
@@ -480,7 +480,7 @@ from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer
 from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
 import os
 
-base_path = "/Volumes/demos/skills_empleados/hr_documents"
+base_path = "/Volumes/skills_demo/skills_empleados/hr_documents"
 folders = ['01_framework', '02_validation', '03_mobility', '04_recruiting', '05_role_profiles', '06_faq']
 for f in folders:
     os.makedirs(f"{base_path}/{f}", exist_ok=True)
@@ -800,9 +800,9 @@ print(f"{'='*60}")
 # MAGIC │  VECTOR SEARCH (Similarity Search)                               │
 # MAGIC │                                                                   │
 # MAGIC │  Endpoint: skills_intelligence_vs                                 │
-# MAGIC │  Index:    demos.skills_empleados.hr_knowledge_vs_index           │
+# MAGIC │  Index:    skills_demo.skills_empleados.hr_knowledge_vs_index           │
 # MAGIC │  Model:    databricks-gte-large-en (managed embeddings)           │
-# MAGIC │  Source:   demos.skills_empleados.hr_knowledge_chunks (40 chunks) │
+# MAGIC │  Source:   skills_demo.skills_empleados.hr_knowledge_chunks (40 chunks) │
 # MAGIC │                                                                   │
 # MAGIC │  → Devuelve top-K chunks más relevantes con score de similitud    │
 # MAGIC └────────────────────────────┬────────────────────────────────────┘
@@ -820,9 +820,9 @@ print(f"{'='*60}")
 # MAGIC
 # MAGIC | Recurso | Nombre | Detalles |
 # MAGIC |---------|--------|----------|
-# MAGIC | **Tabla source** | `demos.skills_empleados.hr_knowledge_chunks` | 40 chunks de 27 PDFs, Change Data Feed habilitado |
+# MAGIC | **Tabla source** | `skills_demo.skills_empleados.hr_knowledge_chunks` | 40 chunks de 27 PDFs, Change Data Feed habilitado |
 # MAGIC | **VS Endpoint** | `skills_intelligence_vs` | STANDARD, autoscaling |
-# MAGIC | **VS Index** | `demos.skills_empleados.hr_knowledge_vs_index` | DELTA_SYNC, TRIGGERED, embeddings gestionados |
+# MAGIC | **VS Index** | `skills_demo.skills_empleados.hr_knowledge_vs_index` | DELTA_SYNC, TRIGGERED, embeddings gestionados |
 # MAGIC | **Embedding Model** | `databricks-gte-large-en` | Modelo de embeddings gestionado por Databricks |
 # MAGIC | **Primary Key** | `doc_id` | Formato: `{filename}_{section}_{subsection}` |
 # MAGIC
@@ -857,7 +857,7 @@ from databricks.sdk.service.vectorsearch import (
 w = WorkspaceClient()
 
 # --- 1. Parsear PDFs a chunks ---
-base_path = "/Volumes/demos/skills_empleados/hr_documents"
+base_path = "/Volumes/skills_demo/skills_empleados/hr_documents"
 folders = ['01_framework', '02_validation', '03_mobility', '04_recruiting', '05_role_profiles', '06_faq']
 
 docs = []
@@ -884,7 +884,7 @@ for folder in folders:
 print(f"Parsed {len(docs)} chunks from PDFs")
 
 # --- 2. Guardar en tabla Delta (source para VS) ---
-table_name = "demos.skills_empleados.hr_knowledge_chunks"
+table_name = "skills_demo.skills_empleados.hr_knowledge_chunks"
 df = spark.createDataFrame([Row(**d) for d in docs])
 df.write.format("delta").mode("overwrite").option("overwriteSchema", "true").saveAsTable(table_name)
 spark.sql(f"ALTER TABLE {table_name} SET TBLPROPERTIES (delta.enableChangeDataFeed = true)")
@@ -900,7 +900,7 @@ except:
     print(f"Endpoint '{vs_endpoint}' created")
 
 # --- 4. Crear VS Index ---
-index_name = "demos.skills_empleados.hr_knowledge_vs_index"
+index_name = "skills_demo.skills_empleados.hr_knowledge_vs_index"
 try:
     w.vector_search_indexes.get_index(index_name)
     print(f"Index '{index_name}' already exists")
@@ -946,7 +946,7 @@ w = WorkspaceClient()
 test_query = "¿Cuál es la política de movilidad interna para cambiar de país?"
 
 results = w.vector_search_indexes.query_index(
-    index_name="demos.skills_empleados.hr_knowledge_vs_index",
+    index_name="skills_demo.skills_empleados.hr_knowledge_vs_index",
     columns=["doc_id", "content", "source"],
     query_text=test_query,
     num_results=3
@@ -979,11 +979,11 @@ for i, row in enumerate(results.result.data_array):
 # MAGIC
 # MAGIC | Tabla | Descripción | Filas | Uso Principal |
 # MAGIC |-------|-------------|-------|---------------|
-# MAGIC | `demos.skills_empleados.gold_skill_confidence` | Score de confianza por empleado×skill | 1,752 | Perfil, comparaciones, staleness |
-# MAGIC | `demos.skills_empleados.gold_skill_gap` | Análisis de brechas vs rol | 1,757 | Gaps críticos, priorización |
-# MAGIC | `demos.skills_empleados.gold_internal_mobility_match` | Matching candidato-vacante | 1,122 | Shortlists, recruiting |
-# MAGIC | `demos.skills_empleados.skill_taxonomy_silver` | Catálogo maestro de skills | 68 | Búsqueda, categorías, sinónimos |
-# MAGIC | `demos.skills_empleados.gold_skill_normalization` | Mapeo raw → canonical | 5,784 | Trazabilidad de normalización |
+# MAGIC | `skills_demo.skills_empleados.gold_skill_confidence` | Score de confianza por empleado×skill | 1,752 | Perfil, comparaciones, staleness |
+# MAGIC | `skills_demo.skills_empleados.gold_skill_gap` | Análisis de brechas vs rol | 1,757 | Gaps críticos, priorización |
+# MAGIC | `skills_demo.skills_empleados.gold_internal_mobility_match` | Matching candidato-vacante | 1,122 | Shortlists, recruiting |
+# MAGIC | `skills_demo.skills_empleados.skill_taxonomy_silver` | Catálogo maestro de skills | 68 | Búsqueda, categorías, sinónimos |
+# MAGIC | `skills_demo.skills_empleados.gold_skill_normalization` | Mapeo raw → canonical | 5,784 | Trazabilidad de normalización |
 # MAGIC
 # MAGIC ### Preguntas Ejemplo para Genie
 # MAGIC

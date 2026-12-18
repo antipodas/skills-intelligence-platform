@@ -6,7 +6,7 @@
 # MAGIC
 # MAGIC **Caso de uso**: Demo end-to-end de People Analytics & Recruiting centrada en Skills.
 # MAGIC
-# MAGIC **Schema**: `demos.skills_empleados`
+# MAGIC **Schema**: `skills_demo.skills_empleados`
 # MAGIC
 # MAGIC **Casos de uso cubiertos**:
 # MAGIC 1. Taxonomía Universal de Skills automatizada
@@ -23,13 +23,13 @@
 # MAGIC -- ============================================================
 # MAGIC -- SCHEMA
 # MAGIC -- ============================================================
-# MAGIC -- El catálogo `demos` se crea fuera de este notebook. En metastores con
+# MAGIC -- El catálogo `skills_demo` se crea fuera de este notebook. En metastores con
 # MAGIC -- Default Storage, CREATE CATALOG requiere MANAGED LOCATION explícito.
-# MAGIC --DROP SCHEMA IF EXISTS demos.skills_empleados CASCADE;
-# MAGIC CREATE SCHEMA IF NOT EXISTS demos.skills_empleados
+# MAGIC --DROP SCHEMA IF EXISTS skills_demo.skills_empleados CASCADE;
+# MAGIC CREATE SCHEMA IF NOT EXISTS skills_demo.skills_empleados
 # MAGIC COMMENT 'Demo de People Analytics y Recruiting basada en skills. Cubre taxonomía universal, validación, perfiles enriquecidos con IA y matching de vacantes.';
 # MAGIC
-# MAGIC USE CATALOG demos;
+# MAGIC USE CATALOG skills_demo;
 # MAGIC USE SCHEMA skills_empleados;
 
 # COMMAND ----------
@@ -48,23 +48,23 @@
 # MAGIC -- ============================================================
 # MAGIC
 # MAGIC -- CVs en PDF multiidioma (EN, DE, FR, ES)
-# MAGIC CREATE VOLUME IF NOT EXISTS demos.skills_empleados.cvs_raw
+# MAGIC CREATE VOLUME IF NOT EXISTS skills_demo.skills_empleados.cvs_raw
 # MAGIC COMMENT 'CVs sintéticos en PDF organizados por idioma (es/, en/, de/, fr/). Fuente primaria para extracción de skills con ai_parse_document.';
 # MAGIC
 # MAGIC -- Documentos de RRHH: políticas, manuales de competencias, marcos de carrera
-# MAGIC CREATE VOLUME IF NOT EXISTS demos.skills_empleados.hr_documents
+# MAGIC CREATE VOLUME IF NOT EXISTS skills_demo.skills_empleados.hr_documents
 # MAGIC COMMENT 'Documentos internos de RRHH: políticas de promoción, marcos de competencias, planes de carrera. Usados por Knowledge Assistant.';
 # MAGIC
 # MAGIC -- Role Profiles: descripciones de rol con skills requeridas
-# MAGIC CREATE VOLUME IF NOT EXISTS demos.skills_empleados.role_profiles
+# MAGIC CREATE VOLUME IF NOT EXISTS skills_demo.skills_empleados.role_profiles
 # MAGIC COMMENT 'Perfiles de rol en formato JSON/PDF con skills requeridas y deseables por nivel. Fuente para role_skill_requirements.';
 # MAGIC
 # MAGIC -- Design assets: imágenes, templates de dashboard
-# MAGIC CREATE VOLUME IF NOT EXISTS demos.skills_empleados.design_assets
+# MAGIC CREATE VOLUME IF NOT EXISTS skills_demo.skills_empleados.design_assets
 # MAGIC COMMENT 'Assets de diseño para dashboards y presentaciones: screenshots, plantillas HTML, iconos del design system.';
 # MAGIC
 # MAGIC -- App assets: código frontend de la Databricks App
-# MAGIC CREATE VOLUME IF NOT EXISTS demos.skills_empleados.app_assets
+# MAGIC CREATE VOLUME IF NOT EXISTS skills_demo.skills_empleados.app_assets
 # MAGIC COMMENT 'Código fuente y assets estáticos de la Databricks App Skills Copilot: HTML, CSS, JS, config.';
 
 # COMMAND ----------
@@ -83,7 +83,7 @@
 # MAGIC -- ============================================================
 # MAGIC -- Registro maestro de CVs recibidos. Un registro por fichero PDF ingestado.
 # MAGIC
-# MAGIC CREATE TABLE IF NOT EXISTS demos.skills_empleados.cv_registry (
+# MAGIC CREATE TABLE IF NOT EXISTS skills_demo.skills_empleados.cv_registry (
 # MAGIC   cv_id              STRING        NOT NULL COMMENT 'Identificador único del CV (UUID generado en ingesta)',
 # MAGIC   employee_id        STRING        COMMENT 'ID del empleado propietario del CV (FK a HRIS)',
 # MAGIC   file_name          STRING        NOT NULL COMMENT 'Nombre original del fichero PDF',
@@ -103,7 +103,7 @@
 # MAGIC -- ============================================================
 # MAGIC -- Resultado crudo de ai_parse_document. Texto completo extraído del PDF.
 # MAGIC
-# MAGIC CREATE TABLE IF NOT EXISTS demos.skills_empleados.cv_parse_raw (
+# MAGIC CREATE TABLE IF NOT EXISTS skills_demo.skills_empleados.cv_parse_raw (
 # MAGIC   parse_id           STRING        NOT NULL COMMENT 'ID único del resultado de parsing (UUID)',
 # MAGIC   cv_id              STRING        NOT NULL COMMENT 'FK al cv_registry',
 # MAGIC   raw_text           STRING        COMMENT 'Texto completo extraído del PDF por ai_parse_document',
@@ -124,7 +124,7 @@
 # MAGIC -- Resultado crudo de la extracción estructurada (ai_extract/ai_query).
 # MAGIC -- Campos extraídos del texto: skills, experiencia, educación, certificaciones.
 # MAGIC
-# MAGIC CREATE TABLE IF NOT EXISTS demos.skills_empleados.cv_extraction_raw (
+# MAGIC CREATE TABLE IF NOT EXISTS skills_demo.skills_empleados.cv_extraction_raw (
 # MAGIC   extraction_id      STRING        NOT NULL COMMENT 'ID único de la extracción (UUID)',
 # MAGIC   cv_id              STRING        NOT NULL COMMENT 'FK al cv_registry',
 # MAGIC   parse_id           STRING        NOT NULL COMMENT 'FK al cv_parse_raw usado como input',
@@ -157,7 +157,7 @@
 # MAGIC -- ============================================================
 # MAGIC -- Taxonomía universal de skills. Catálogo maestro jerárquico.
 # MAGIC
-# MAGIC CREATE TABLE IF NOT EXISTS demos.skills_empleados.skill_taxonomy_silver (
+# MAGIC CREATE TABLE IF NOT EXISTS skills_demo.skills_empleados.skill_taxonomy_silver (
 # MAGIC   skill_canonical_id STRING        NOT NULL COMMENT 'Identificador canónico único de la skill (ej: SKILL-0042)',
 # MAGIC   skill_name_en      STRING        NOT NULL COMMENT 'Nombre canónico en inglés (referencia principal)',
 # MAGIC   skill_name_es      STRING        COMMENT 'Nombre en castellano',
@@ -183,7 +183,7 @@
 # MAGIC -- ============================================================
 # MAGIC -- Tabla de sinónimos y variantes para deduplicación semántica.
 # MAGIC
-# MAGIC CREATE TABLE IF NOT EXISTS demos.skills_empleados.skill_synonyms_silver (
+# MAGIC CREATE TABLE IF NOT EXISTS skills_demo.skills_empleados.skill_synonyms_silver (
 # MAGIC   synonym_id         STRING        NOT NULL COMMENT 'ID único del sinónimo (UUID)',
 # MAGIC   skill_canonical_id STRING        NOT NULL COMMENT 'FK a skill_taxonomy_silver (skill canónica destino)',
 # MAGIC   synonym_text       STRING        NOT NULL COMMENT 'Texto del sinónimo o variante (ej: K8s, Kube, Container Orchestration)',
@@ -206,7 +206,7 @@
 # MAGIC -- ============================================================
 # MAGIC -- Skills requeridas y deseables por cada rol/puesto de la organización.
 # MAGIC
-# MAGIC CREATE TABLE IF NOT EXISTS demos.skills_empleados.role_skill_requirements_silver (
+# MAGIC CREATE TABLE IF NOT EXISTS skills_demo.skills_empleados.role_skill_requirements_silver (
 # MAGIC   requirement_id     STRING        NOT NULL COMMENT 'ID único del requisito (UUID)',
 # MAGIC   role_id            STRING        NOT NULL COMMENT 'Identificador del rol (ej: ROLE-CloudArch-IC4)',
 # MAGIC   role_title         STRING        NOT NULL COMMENT 'Título del rol (ej: Senior Cloud Architect)',
@@ -227,7 +227,7 @@
 # MAGIC -- ============================================================
 # MAGIC -- Vacantes activas con skills requeridas extraídas y normalizadas.
 # MAGIC
-# MAGIC CREATE TABLE IF NOT EXISTS demos.skills_empleados.vacancies_silver (
+# MAGIC CREATE TABLE IF NOT EXISTS skills_demo.skills_empleados.vacancies_silver (
 # MAGIC   vacancy_id         STRING        NOT NULL COMMENT 'Identificador único de la vacante',
 # MAGIC   vacancy_title      STRING        NOT NULL COMMENT 'Título de la posición abierta',
 # MAGIC   department         STRING        COMMENT 'Departamento que solicita la posición',
@@ -266,7 +266,7 @@
 # MAGIC -- ============================================================
 # MAGIC -- Perfil 360 del empleado listo para consumo por People/HRBP.
 # MAGIC
-# MAGIC CREATE TABLE IF NOT EXISTS demos.skills_empleados.gold_employee_profile (
+# MAGIC CREATE TABLE IF NOT EXISTS skills_demo.skills_empleados.gold_employee_profile (
 # MAGIC   employee_id            STRING    NOT NULL COMMENT 'Identificador único del empleado',
 # MAGIC   full_name              STRING    NOT NULL COMMENT 'Nombre completo',
 # MAGIC   department             STRING    COMMENT 'Departamento actual',
@@ -294,7 +294,7 @@
 # MAGIC -- ============================================================
 # MAGIC -- Score de confianza compuesto por skill y empleado.
 # MAGIC
-# MAGIC CREATE TABLE IF NOT EXISTS demos.skills_empleados.gold_skill_confidence (
+# MAGIC CREATE TABLE IF NOT EXISTS skills_demo.skills_empleados.gold_skill_confidence (
 # MAGIC   employee_id            STRING    NOT NULL COMMENT 'FK al empleado',
 # MAGIC   skill_canonical_id     STRING    NOT NULL COMMENT 'FK a la skill en la taxonomía',
 # MAGIC   skill_name_en          STRING    COMMENT 'Nombre canónico de la skill (inglés)',
@@ -323,7 +323,7 @@
 # MAGIC -- ============================================================
 # MAGIC -- Gap analysis: skills requeridas por el rol vs skills actuales del empleado.
 # MAGIC
-# MAGIC CREATE TABLE IF NOT EXISTS demos.skills_empleados.gold_skill_gap (
+# MAGIC CREATE TABLE IF NOT EXISTS skills_demo.skills_empleados.gold_skill_gap (
 # MAGIC   employee_id            STRING    NOT NULL COMMENT 'FK al empleado',
 # MAGIC   role_id                STRING    NOT NULL COMMENT 'FK al rol actual o rol objetivo',
 # MAGIC   role_title             STRING    COMMENT 'Título del rol',
@@ -346,7 +346,7 @@
 # MAGIC -- ============================================================
 # MAGIC -- Log de normalización: trazabilidad de cómo cada skill cruda se mapeó a la taxonomía.
 # MAGIC
-# MAGIC CREATE TABLE IF NOT EXISTS demos.skills_empleados.gold_skill_normalization (
+# MAGIC CREATE TABLE IF NOT EXISTS skills_demo.skills_empleados.gold_skill_normalization (
 # MAGIC   normalization_id       STRING    NOT NULL COMMENT 'ID único del evento de normalización',
 # MAGIC   original_text          STRING    NOT NULL COMMENT 'Texto original de la skill tal como apareció en la fuente',
 # MAGIC   original_language      STRING    COMMENT 'Idioma original detectado',
@@ -374,7 +374,7 @@
 # MAGIC -- ============================================================
 # MAGIC -- Matching de empleados a vacantes internas con score y explicabilidad.
 # MAGIC
-# MAGIC CREATE TABLE IF NOT EXISTS demos.skills_empleados.gold_internal_mobility_match (
+# MAGIC CREATE TABLE IF NOT EXISTS skills_demo.skills_empleados.gold_internal_mobility_match (
 # MAGIC   match_id               STRING    NOT NULL COMMENT 'ID único del match (UUID)',
 # MAGIC   vacancy_id             STRING    NOT NULL COMMENT 'FK a la vacante',
 # MAGIC   vacancy_title          STRING    COMMENT 'Título de la vacante',
@@ -402,7 +402,7 @@
 # MAGIC -- ============================================================
 # MAGIC -- Monitorización de frescura de perfiles para People Ops.
 # MAGIC
-# MAGIC CREATE TABLE IF NOT EXISTS demos.skills_empleados.gold_profile_staleness (
+# MAGIC CREATE TABLE IF NOT EXISTS skills_demo.skills_empleados.gold_profile_staleness (
 # MAGIC   employee_id            STRING    NOT NULL COMMENT 'FK al empleado',
 # MAGIC   full_name              STRING    COMMENT 'Nombre del empleado',
 # MAGIC   department             STRING    COMMENT 'Departamento',
@@ -432,14 +432,14 @@
 # DBTITLE 1,Verify Tables
 # MAGIC %sql
 # MAGIC -- Verificar tablas creadas
-# MAGIC SHOW TABLES IN demos.skills_empleados;
+# MAGIC SHOW TABLES IN skills_demo.skills_empleados;
 
 # COMMAND ----------
 
 # DBTITLE 1,Verify Volumes
 # MAGIC %sql
 # MAGIC -- Verificar volúmenes creados
-# MAGIC SHOW VOLUMES IN demos.skills_empleados;
+# MAGIC SHOW VOLUMES IN skills_demo.skills_empleados;
 
 # COMMAND ----------
 

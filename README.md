@@ -49,29 +49,110 @@ skills_empleados/
 ├── Skills Intelligence · Demo Completa.lvdash.json    AI/BI dashboard definition
 └── skills-intelligence-app/               Databricks App (Gradio)
 docs/                                      Spanish deployment notes and lessons learned
-.github/skills/                            Reference skill documents for Databricks features
+databricks.yml                             Bundle: pipeline job and AI/BI dashboard
+scripts/create_genie_space.py              Creates the Genie space
+scripts/deploy_app.sh                      Deploys the app and grants its service principal access
 ```
 
 Notebooks marked "design" are documentation and are not meant to be run.
 
 ## Deploy
 
-There is no Databricks Asset Bundle yet. Deployment is a sequence of Databricks CLI commands, documented step by step (in Spanish) in [docs/redespliegue.md](docs/redespliegue.md).
+Everything runs on serverless compute. The steps below were run end to end on a fresh workspace with 80 synthetic CVs. Replace the placeholders with your own values. Nothing in the repository needs to be edited.
 
-You need a Databricks workspace with Unity Catalog, a serverless SQL warehouse, the Databricks CLI authenticated with a profile, and permission to create a catalog, a Genie space and an app.
+### Prerequisites
 
-Replace every placeholder before running anything:
+- A Databricks workspace with Unity Catalog and serverless compute, in a region where the AI Functions (`ai_parse_document`, `ai_extract`, `ai_query`, `ai_similarity`) are available.
+- Access to the Foundation Model endpoint `databricks-meta-llama-3-3-70b-instruct` (used by `ai_query` and by the app).
+- Databricks CLI (tested with 1.20.0) and a configured profile: `databricks auth login --host <your-workspace-url> --profile <profile>`.
+- Python 3 with `databricks-sdk` (`pip install databricks-sdk`), needed by `scripts/create_genie_space.py`.
+- Permission to create a catalog, a job, a dashboard, a Genie space and an app.
+- A serverless SQL warehouse id: `databricks warehouses list --profile <profile>`.
 
-| Placeholder | Meaning |
-|---|---|
-| `<profile>` | Your Databricks CLI profile |
-| `<your-workspace-host>` | Your workspace URL |
-| `<SQL_WAREHOUSE_ID>` | The SQL warehouse the notebooks and the app use |
-| `<GENIE_SPACE_ID>` | The Genie space created in step 4 of the guide |
-| `<DASHBOARD_ID>` | The dashboard created in step 5 of the guide |
-| `<APP_SERVICE_PRINCIPAL_CLIENT_ID>` | The application ID of the app's service principal (needed for the grants) |
+The notebooks write to the catalog `skills_demo` (schema `skills_empleados`). Create it once:
 
-The order is: create the catalog, upload the notebooks, run the data pipeline (notebooks 00 to 06 as jobs), create the Genie space and the dashboard, then deploy the app and grant its service principal read access to the schema, the warehouse and the Genie space.
+```bash
+databricks catalogs create skills_demo --profile <profile>
+```
+
+If your metastore does not have a default storage location, the command needs a `storage_root` (see `docs/redespliegue.md`).
+
+Set two shell variables for the steps below:
+
+```bash
+export PROFILE="<profile>"
+export WAREHOUSE_ID="<SQL_WAREHOUSE_ID>"
+```
+
+### 1. Deploy the bundle
+
+The bundle creates the pipeline job (`skills-intelligence-pipeline`) and the AI/BI dashboard (draft).
+
+```bash
+databricks bundle deploy --var warehouse_id=$WAREHOUSE_ID --profile $PROFILE
+```
+
+### 2. Run the data pipeline
+
+```bash
+databricks bundle run skills_pipeline --var warehouse_id=$WAREHOUSE_ID --profile $PROFILE
+```
+
+The run has seven tasks in sequence: DDL, CV generation, AI parsing and extraction, taxonomy, confidence, profiles and matching. It takes about **14 minutes** on serverless compute with 80 CVs (measured: DDL 1.5 min, CV generation 0.8 min, AI parsing and extraction 5.1 min, taxonomy 2.4 min, confidence 1.3 min, profiles 1.5 min, matching 1.1 min, plus start-up).
+
+The CV count is a notebook widget (`cvs_per_language`, default 20, so 80 CVs). For the full 500 CVs used in the original project, set `cvs_per_language` to 125 in `databricks.yml` before deploying. Run time and LLM cost grow roughly linearly with the number of CVs.
+
+Check the data:
+
+```bash
+databricks api post /api/2.0/sql/statements --profile $PROFILE --json "{
+  \"warehouse_id\": \"$WAREHOUSE_ID\",
+  \"statement\": \"SELECT (SELECT COUNT(DISTINCT employee_id) FROM skills_demo.skills_empleados.gold_skill_confidence) AS employees, (SELECT COUNT(*) FROM skills_demo.skills_empleados.skill_taxonomy_silver) AS skills\",
+  \"wait_timeout\": \"50s\"
+}"
+```
+
+Expected with the default 80 CVs: **80 employees** and **79 skills**. The schema holds 35 objects (23 tables and 12 views, including the gold tables).
+
+### 3. Create the Genie space
+
+```bash
+python3 scripts/create_genie_space.py --profile $PROFILE --warehouse-id $WAREHOUSE_ID
+export GENIE_SPACE_ID="<id printed by the script>"
+```
+
+The API does not accept sample questions, so add them in the Genie UI if you want them. Suggested questions:
+
+- Which skills have the largest gap across the organization?
+- Which employees are the best candidates for internal mobility?
+- How many employees are there per department?
+- Which profiles have the most outdated data?
+
+### 4. Publish the dashboard
+
+The bundle created the dashboard as a draft. Publish it (the dashboard id is printed by `databricks bundle summary --var warehouse_id=$WAREHOUSE_ID --profile $PROFILE`):
+
+```bash
+databricks lakeview publish <DASHBOARD_ID> --warehouse-id $WAREHOUSE_ID --profile $PROFILE
+```
+
+### 5. Deploy the app
+
+```bash
+scripts/deploy_app.sh $PROFILE $WAREHOUSE_ID $GENIE_SPACE_ID
+```
+
+The script copies the app to a temporary folder, fills the warehouse and Genie space ids into `app.yaml` in that copy (the repository keeps the placeholders), creates the app `skills-intelligence-platform` if needed, uploads the source to your user folder, deploys it, grants the app's service principal `USE CATALOG`, `USE SCHEMA` and `SELECT` on the schema, and restarts the app so it picks up the grants. Re-running the script is safe.
+
+Without the grants the app starts but every KPI shows "no data", because the errors are caught and shown as empty results. The script applies them for you; if you deploy by hand, grant them yourself (use the service principal's `applicationId`, not its numeric id).
+
+The script prints the app URL at the end.
+
+### 6. Verify the app
+
+Open the URL. The overview KPIs should show the numbers from step 2 (employees, skills, and so on). If they show "no data", check the app logs at `<app_url>/logz` for the SQL error.
+
+---
 
 ## Run the app locally
 
@@ -88,7 +169,8 @@ The app caches query results for 180 seconds (`CACHE_TTL` in `src/config.py`). T
 
 ## Notes
 
-- The notebooks 03 to 06 call an LLM for the harder normalization cases and can take well over an hour on 500 CVs. That is expected.
+- The notebooks 03 to 06 call an LLM for the harder normalization cases. With 80 CVs the whole pipeline takes about 14 minutes; with 500 CVs it takes much longer.
+- Cost: the data is small, so the cost is serverless job time for about 15 minutes plus AI Functions and Foundation Model tokens for 80 CVs. The app and the warehouse auto-stop when idle. To stop everything, run `databricks bundle destroy` and delete the app and the Genie space.
 - `queries.py` builds SQL with string formatting. The helpers `_lit()` and `_like()` escape the values, so use them for any new filter.
 - The demo narrative and the design notes are written in Spanish. The code comments and notebook markdown are mostly in Spanish too.
 

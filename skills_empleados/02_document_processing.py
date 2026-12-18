@@ -43,7 +43,7 @@
 
 # DBTITLE 1,Set Context
 # MAGIC %sql
-# MAGIC USE CATALOG demos;
+# MAGIC USE CATALOG skills_demo;
 # MAGIC USE SCHEMA skills_empleados;
 
 # COMMAND ----------
@@ -68,7 +68,7 @@
 # MAGIC -- Usamos ai_parse_document v2.0 sobre los bytes binarios.
 # MAGIC -- Procesamos en batch por idioma para mejor trazabilidad.
 # MAGIC
-# MAGIC CREATE OR REPLACE TABLE demos.skills_empleados.cv_parse_raw AS
+# MAGIC CREATE OR REPLACE TABLE skills_demo.skills_empleados.cv_parse_raw AS
 # MAGIC
 # MAGIC WITH raw_files AS (
 # MAGIC   SELECT
@@ -78,7 +78,7 @@
 # MAGIC     regexp_extract(path, '/cvs_raw/([a-z]{2})/', 1) AS source_language,
 # MAGIC     regexp_extract(path, '/([^/]+)\\.pdf$', 1) AS file_stem
 # MAGIC   FROM READ_FILES(
-# MAGIC     '/Volumes/demos/skills_empleados/cvs_raw/',
+# MAGIC     '/Volumes/skills_demo/skills_empleados/cvs_raw/',
 # MAGIC     format => 'binaryFile',
 # MAGIC     pathGlobFilter => '*.pdf',
 # MAGIC     recursiveFileLookup => true
@@ -133,7 +133,7 @@
 # MAGIC
 # MAGIC FROM parsed p
 # MAGIC -- Join con cv_registry para obtener cv_id
-# MAGIC LEFT JOIN demos.skills_empleados.cv_registry r
+# MAGIC LEFT JOIN skills_demo.skills_empleados.cv_registry r
 # MAGIC   ON p.path LIKE '%' || r.file_name;
 
 # COMMAND ----------
@@ -148,7 +148,7 @@
 # MAGIC   AVG(num_pages) AS avg_pages,
 # MAGIC   AVG(LENGTH(raw_text)) AS avg_text_length,
 # MAGIC   AVG(file_size_bytes) AS avg_file_size
-# MAGIC FROM demos.skills_empleados.cv_parse_raw
+# MAGIC FROM skills_demo.skills_empleados.cv_parse_raw
 # MAGIC GROUP BY parse_status, source_language
 # MAGIC ORDER BY parse_status, source_language;
 
@@ -195,7 +195,7 @@
 # MAGIC -- Extrae 17 campos tipados directamente del VARIANT parseado.
 # MAGIC -- ai_extract v2.0 acepta VARIANT como input (no necesita flatten).
 # MAGIC
-# MAGIC CREATE OR REPLACE TABLE demos.skills_empleados.cv_extraction_raw AS
+# MAGIC CREATE OR REPLACE TABLE skills_demo.skills_empleados.cv_extraction_raw AS
 # MAGIC
 # MAGIC SELECT
 # MAGIC   uuid() AS extraction_id,
@@ -333,7 +333,7 @@
 # MAGIC   current_timestamp() AS extracted_at,
 # MAGIC   current_timestamp() AS _ingested_at
 # MAGIC
-# MAGIC FROM demos.skills_empleados.cv_parse_raw
+# MAGIC FROM skills_demo.skills_empleados.cv_parse_raw
 # MAGIC WHERE parse_status = 'success';
 
 # COMMAND ----------
@@ -348,7 +348,7 @@
 # MAGIC   SUM(CASE WHEN extraction_result:response:candidate_name IS NOT NULL THEN 1 ELSE 0 END) AS has_name,
 # MAGIC   SUM(CASE WHEN extraction_result:response:email IS NOT NULL THEN 1 ELSE 0 END) AS has_email,
 # MAGIC   SUM(CASE WHEN size(try_cast(extraction_result:response:skills_raw AS ARRAY<VARIANT>)) > 0 THEN 1 ELSE 0 END) AS has_skills
-# MAGIC FROM demos.skills_empleados.cv_extraction_raw
+# MAGIC FROM skills_demo.skills_empleados.cv_extraction_raw
 # MAGIC GROUP BY source_language
 # MAGIC ORDER BY source_language;
 
@@ -370,7 +370,7 @@
 # MAGIC -- Crea una vista materializada con los campos aplanados.
 # MAGIC -- Esta tabla sirve como staging para la capa Silver.
 # MAGIC
-# MAGIC CREATE OR REPLACE TABLE demos.skills_empleados.cv_extracted_fields AS
+# MAGIC CREATE OR REPLACE TABLE skills_demo.skills_empleados.cv_extracted_fields AS
 # MAGIC
 # MAGIC SELECT
 # MAGIC   -- Trazabilidad
@@ -431,7 +431,7 @@
 # MAGIC   e.extracted_at,
 # MAGIC   current_timestamp() AS flattened_at
 # MAGIC
-# MAGIC FROM demos.skills_empleados.cv_extraction_raw e
+# MAGIC FROM skills_demo.skills_empleados.cv_extraction_raw e
 # MAGIC WHERE try_cast(e.extraction_result:error_message AS STRING) IS NULL;
 
 # COMMAND ----------
@@ -448,7 +448,7 @@
 # MAGIC   ROUND(AVG(num_languages_extracted), 1) AS avg_languages_per_cv,
 # MAGIC   SUM(CASE WHEN extraction_completeness_score >= 0.8 THEN 1 ELSE 0 END) AS high_quality_count,
 # MAGIC   SUM(CASE WHEN extraction_completeness_score < 0.5 THEN 1 ELSE 0 END) AS low_quality_count
-# MAGIC FROM demos.skills_empleados.cv_extracted_fields
+# MAGIC FROM skills_demo.skills_empleados.cv_extracted_fields
 # MAGIC GROUP BY source_language
 # MAGIC ORDER BY source_language;
 
@@ -479,7 +479,7 @@
 # MAGIC   work_mode_preference,
 # MAGIC   mobility_preference,
 # MAGIC   ROUND(extraction_completeness_score * 100) AS completeness_pct
-# MAGIC FROM demos.skills_empleados.cv_extracted_fields
+# MAGIC FROM skills_demo.skills_empleados.cv_extracted_fields
 # MAGIC WHERE extraction_completeness_score >= 0.7
 # MAGIC ORDER BY source_language
 # MAGIC LIMIT 8;
@@ -497,7 +497,7 @@
 # MAGIC   s.name AS skill_name,
 # MAGIC   s.level AS skill_level,
 # MAGIC   s.category AS skill_category
-# MAGIC FROM demos.skills_empleados.cv_extracted_fields e
+# MAGIC FROM skills_demo.skills_empleados.cv_extracted_fields e
 # MAGIC LATERAL VIEW OUTER explode(
 # MAGIC   from_json(e.skills_raw_json, 'ARRAY<STRUCT<name: STRING, level: STRING, category: STRING>>')
 # MAGIC ) AS s
@@ -520,7 +520,7 @@
 # MAGIC   r.start_year,
 # MAGIC   r.end_year,
 # MAGIC   r.location
-# MAGIC FROM demos.skills_empleados.cv_extracted_fields e
+# MAGIC FROM skills_demo.skills_empleados.cv_extracted_fields e
 # MAGIC LATERAL VIEW OUTER explode(
 # MAGIC   from_json(e.recent_roles_json, 'ARRAY<STRUCT<title: STRING, company: STRING, start_year: INT, end_year: INT, location: STRING>>')
 # MAGIC ) AS r
@@ -547,7 +547,7 @@
 # MAGIC -- Explode de skills_raw a una fila por skill por empleado.
 # MAGIC -- Esta tabla alimenta el proceso de normalizacion semantica.
 # MAGIC
-# MAGIC CREATE OR REPLACE TABLE demos.skills_empleados.cv_skills_exploded AS
+# MAGIC CREATE OR REPLACE TABLE skills_demo.skills_empleados.cv_skills_exploded AS
 # MAGIC
 # MAGIC SELECT
 # MAGIC   uuid() AS skill_extraction_id,
@@ -574,7 +574,7 @@
 # MAGIC   
 # MAGIC   current_timestamp() AS created_at
 # MAGIC   
-# MAGIC FROM demos.skills_empleados.cv_extracted_fields e
+# MAGIC FROM skills_demo.skills_empleados.cv_extracted_fields e
 # MAGIC LATERAL VIEW OUTER explode(
 # MAGIC   from_json(e.skills_raw_json, 'ARRAY<STRUCT<name: STRING, level: STRING, category: STRING>>')
 # MAGIC ) AS s
@@ -591,7 +591,7 @@
 # MAGIC   COUNT(DISTINCT skill_original_text) AS unique_skills,
 # MAGIC   COUNT(DISTINCT cv_id) AS num_cvs,
 # MAGIC   ROUND(COUNT(*) * 1.0 / COUNT(DISTINCT cv_id), 1) AS avg_skills_per_cv
-# MAGIC FROM demos.skills_empleados.cv_skills_exploded
+# MAGIC FROM skills_demo.skills_empleados.cv_skills_exploded
 # MAGIC GROUP BY source_language
 # MAGIC ORDER BY source_language;
 
@@ -607,7 +607,7 @@
 # MAGIC   COUNT(*) AS frequency,
 # MAGIC   COUNT(DISTINCT cv_id) AS in_num_cvs,
 # MAGIC   COLLECT_SET(source_language) AS seen_in_languages
-# MAGIC FROM demos.skills_empleados.cv_skills_exploded
+# MAGIC FROM skills_demo.skills_empleados.cv_skills_exploded
 # MAGIC GROUP BY skill_original_text, detected_category
 # MAGIC ORDER BY frequency DESC
 # MAGIC LIMIT 30;
@@ -619,10 +619,10 @@
 # MAGIC -- ============================================================
 # MAGIC -- UPDATE cv_registry: Marcar documentos procesados
 # MAGIC -- ============================================================
-# MAGIC MERGE INTO demos.skills_empleados.cv_registry AS target
+# MAGIC MERGE INTO skills_demo.skills_empleados.cv_registry AS target
 # MAGIC USING (
 # MAGIC   SELECT DISTINCT cv_id 
-# MAGIC   FROM demos.skills_empleados.cv_extraction_raw 
+# MAGIC   FROM skills_demo.skills_empleados.cv_extraction_raw 
 # MAGIC   WHERE try_cast(extraction_result:error_message AS STRING) IS NULL
 # MAGIC ) AS source
 # MAGIC ON target.cv_id = source.cv_id

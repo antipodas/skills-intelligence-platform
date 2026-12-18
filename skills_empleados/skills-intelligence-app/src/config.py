@@ -12,7 +12,7 @@ import os
 GENIE_SPACE_ID = os.getenv("GENIE_SPACE_ID", "")  # set in app.yaml or the environment
 LLM_ENDPOINT = "databricks-meta-llama-3-3-70b-instruct"
 WAREHOUSE_ID = os.getenv("DATABRICKS_WAREHOUSE_ID", "")  # set in app.yaml or the environment
-CATALOG_SCHEMA = "demos.skills_empleados"
+CATALOG_SCHEMA = "skills_demo.skills_empleados"
 CACHE_TTL = 180  # seconds
 
 

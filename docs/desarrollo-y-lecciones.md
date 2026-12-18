@@ -29,7 +29,7 @@ Guión ejecutivo en `skills_empleados/Demo Walkthrough Skills Intelligence Platf
 
 | Recurso | Identificador |
 |---|---|
-| Catálogo / schema | `demos.skills_empleados` |
+| Catálogo / schema | `skills_demo.skills_empleados` |
 | SQL Warehouse | `<SQL_WAREHOUSE_ID>` (Serverless Starter, Small, auto-stop 10 min) |
 | Genie Space | `<GENIE_SPACE_ID>` |
 | Dashboard Lakeview | `<DASHBOARD_ID>` |
@@ -136,7 +136,7 @@ Errores reales encontrados durante el despliegue. **Léelos antes de redesplegar
 ### 4.1 `CREATE CATALOG` falla con Default Storage
 
 En metastores con Default Storage habilitado (como este) y sin storage root,
-`CREATE CATALOG IF NOT EXISTS demos` **falla incluso si el catálogo ya existe**:
+`CREATE CATALOG IF NOT EXISTS skills_demo` **falla incluso si el catálogo ya existe**:
 UC evalúa la ubicación de almacenamiento *antes* del `IF NOT EXISTS`.
 
 ```
