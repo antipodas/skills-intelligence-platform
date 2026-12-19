@@ -201,3 +201,7 @@ The app caches query results for 180 seconds (`CACHE_TTL` in `src/config.py`). T
 Company names are fictional and every dataset is synthetic. The CVs are generated with Faker, the employers come from a list of invented companies, and the only real names in the project are public product, certification and university names used as skill or education labels.
 
 Author: Pedro Algaba.
+
+## License
+
+Apache License 2.0. See [LICENSE](LICENSE). Copyright 2026 Pedro Algaba.
